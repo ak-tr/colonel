@@ -18,6 +18,8 @@ Colonel lives in the menu bar and has no Dock icon. It stays out of apps that al
    - **Input Monitoring**, to notice when you type a colon.
 3. If Colonel doesn't start working after you allow both, quit it from the menu bar and open it again.
 
+After an update, macOS may ask again. If a switch already looks on but Colonel still asks, select Colonel in that list, remove it with −, and click **Allow** again.
+
 Requires macOS 14 Sonoma or later, on Apple silicon or Intel.
 
 If macOS says it can't check the app for malicious software, that release wasn't notarized. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Colonel.

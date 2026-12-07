@@ -237,9 +237,17 @@ enum WelcomeWindow {
             )
             w.center()
             window = w
+            // With no Dock icon, closing System Settings leaves this window buried behind other apps.
+            NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
+            ) { note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                if app?.bundleIdentifier == "com.apple.systempreferences", window?.isVisible == true { show(state) }
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless() // macOS may refuse to activate us while another app is in front
     }
 }
 
