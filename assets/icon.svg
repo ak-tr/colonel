@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Colonel app icon: a pair of dog tags, the front one stamped with a colon. -->
+  <defs>
+    <path id="tag" fill-rule="evenodd" d="M432 110H592A150 150 0 0 1 742 260V760A150 150 0 0 1 592 910H432A150 150 0 0 1 282 760V260A150 150 0 0 1 432 110Z M472 226a40 40 0 1 0 80 0a40 40 0 1 0 -80 0Z"/>
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <use xlink:href="#tag" fill="#000" stroke="#000" stroke-width="44" transform="translate(-50 24) rotate(-6 512 512)"/>
+    </mask>
+  </defs>
+  <g mask="url(#gap)">
+    <use xlink:href="#tag" fill="#8A919A" transform="translate(70 0) rotate(12 512 512)"/>
+  </g>
+  <g transform="translate(-50 24) rotate(-6 512 512)">
+    <use xlink:href="#tag" fill="#B9BFC7"/>
+    <circle cx="512" cy="500" r="70" fill="#2E3238"/>
+    <circle cx="512" cy="720" r="70" fill="#2E3238"/>
+  </g>
+</svg>

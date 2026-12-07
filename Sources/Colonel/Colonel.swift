@@ -1,0 +1,302 @@
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+import Combine
+
+/// Settings kept in UserDefaults. The views use the same keys through @AppStorage.
+enum Prefs {
+    static let defaults: UserDefaults = {
+        UserDefaults.standard.register(defaults: [
+            "enabled": true,
+            "minLetters": 2,
+            "skipped": ["com.tinyspeck.slackmacgap", "com.hnc.Discord", "com.github.GitHubClient"],
+        ])
+        return UserDefaults.standard
+    }()
+
+    static var minLetters: Int { defaults.integer(forKey: "minLetters") }
+
+    static var recent: [String] { defaults.stringArray(forKey: "recent") ?? [] }
+    static func noteUsed(_ alias: String) {
+        defaults.set(Array(([alias] + recent.filter { $0 != alias }).prefix(30)), forKey: "recent")
+    }
+}
+
+/// The app's state, the keyboard watcher and the popup.
+final class AppState: ObservableObject {
+    @Published var enabled = Prefs.defaults.bool(forKey: "enabled") {
+        didSet { Prefs.defaults.set(enabled, forKey: "enabled"); if !enabled { dismiss() } }
+    }
+    @Published var skipped = Prefs.defaults.stringArray(forKey: "skipped") ?? [] {
+        didSet { Prefs.defaults.set(skipped, forKey: "skipped") }
+    }
+    /// The last app the user was typing in (never Colonel itself).
+    @Published private(set) var frontApp: NSRunningApplication?
+    @Published private(set) var accessibilityAllowed = false
+    @Published private(set) var inputMonitoringAllowed = false
+    @Published private(set) var ready = false
+
+    let popup = PopupModel()
+    private lazy var panel = PopupPanel(model: popup)
+    private var tracker = ShortcodeTracker()
+    private let emoji = Bundle.main.url(forResource: "emoji", withExtension: "json").map(EmojiSearch.load) ?? []
+    private var tap: CFMachPort?
+    private var anchor: (point: NSPoint, lineHeight: CGFloat)?
+    private var timer: Timer?
+    private var observer: NSObjectProtocol?
+
+    /// Marks the key events Colonel sends itself, so the tap lets them through.
+    private static let ownEventMarker: Int64 = 0x434F4C4F4E454C
+
+    init() {
+        popup.onPick = { [weak self] in self?.insert(at: $0) }
+        frontApp = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let self else { return }
+            self.dismiss()
+            if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current {
+                self.frontApp = app
+            }
+        }
+        // Permissions change without notice, so check once a second.
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refreshPermissions() }
+        refreshPermissions()
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
+    }
+
+    var activeInFrontApp: Bool {
+        ready && enabled && !skipped.contains(frontApp?.bundleIdentifier ?? "")
+    }
+
+    func setSkipped(_ bundleID: String, _ skip: Bool) {
+        skipped.removeAll { $0 == bundleID }
+        if skip { skipped.append(bundleID) }
+    }
+
+    // MARK: Permissions
+
+    func refreshPermissions() {
+        let ax = AXIsProcessTrusted()
+        let im = CGPreflightListenEventAccess()
+        if ax != accessibilityAllowed { accessibilityAllowed = ax }
+        if im != inputMonitoringAllowed { inputMonitoringAllowed = im }
+        if ax && im && tap == nil { installTap() }
+        if let tap, !(ax && im) {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            self.tap = nil
+        }
+        let isReady = tap != nil
+        if isReady != ready { ready = isReady }
+    }
+
+    func requestAccessibility() {
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        openSettingsPane("Privacy_Accessibility")
+    }
+
+    func requestInputMonitoring() {
+        _ = CGRequestListenEventAccess()
+        openSettingsPane("Privacy_ListenEvent")
+    }
+
+    private func openSettingsPane(_ anchor: String) {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
+    }
+
+    // MARK: Event tap
+
+    private func installTap() {
+        let types: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        let callback: CGEventTapCallBack = { _, type, event, info in
+            Unmanaged<AppState>.fromOpaque(info!).takeUnretainedValue().handle(type, event)
+        }
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+            eventsOfInterest: mask, callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else { return }
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        self.tap = tap
+    }
+
+    /// Runs on the main thread for every key press and click. Returning nil swallows the event.
+    private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+        let pass = Unmanaged.passUnretained(event)
+        switch type {
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return pass
+        case .keyDown:
+            break
+        default: // a click
+            if !(panel.isVisible && panel.frame.contains(NSEvent.mouseLocation)) { dismiss() }
+            return pass
+        }
+
+        if event.getIntegerValueField(.eventSourceUserData) == Self.ownEventMarker { return pass }
+        guard activeInFrontApp, !IsSecureEventInputEnabled() else { dismiss(); return pass }
+
+        let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
+        if !event.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate]) {
+            dismiss()
+            return pass
+        }
+
+        // While the popup shows matches, it owns these keys.
+        if panel.isVisible {
+            let count = popup.matches.count
+            switch key {
+            case kVK_UpArrow where count > 0:
+                popup.selection = (popup.selection + count - 1) % count
+                return nil
+            case kVK_DownArrow where count > 0:
+                popup.selection = (popup.selection + 1) % count
+                return nil
+            case kVK_Return where count > 0, kVK_ANSI_KeypadEnter where count > 0,
+                 kVK_Tab where count > 0:
+                insert(at: popup.selection)
+                return nil
+            case kVK_Escape:
+                tracker.cancel()
+                hidePopup()
+                return nil
+            default:
+                break
+            }
+        }
+
+        let wasTracking = tracker.query != nil
+        switch key {
+        case kVK_Delete:
+            tracker.backspace()
+        case kVK_Return, kVK_ANSI_KeypadEnter, kVK_Tab:
+            tracker.type("\n")
+        case kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Home, kVK_End,
+             kVK_PageUp, kVK_PageDown, kVK_ForwardDelete, kVK_Escape:
+            tracker.reset()
+        default:
+            (NSEvent(cgEvent: event)?.characters ?? "").forEach { tracker.type($0) }
+        }
+        if !wasTracking && tracker.query != nil {
+            // A shortcode just started: make sure this isn't a password field. AX can be slow, so not in the tap.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, Self.focusedFieldIsSecure() else { return }
+                self.tracker.cancel()
+                self.hidePopup()
+            }
+        }
+        update()
+        return pass
+    }
+
+    // MARK: Popup
+
+    private func update() {
+        guard let q = tracker.query, q.count >= Prefs.minLetters else { hidePopup(); return }
+        if popup.query != q { popup.selection = 0 }
+        popup.query = q
+        popup.matches = EmojiSearch.matches(for: q, in: emoji, recent: Prefs.recent)
+        // Let the app draw the typed letter first, then place the popup.
+        DispatchQueue.main.async { [weak self] in self?.showPopup() }
+    }
+
+    private func showPopup() {
+        guard tracker.query != nil else { return }
+        if !panel.isVisible || anchor == nil { anchor = Self.caretAnchor() }
+        guard let anchor, let screen = NSScreen.screens.first(where: { $0.frame.contains(anchor.point) }) ?? NSScreen.main else { return }
+        let size = NSSize(width: PopupModel.width, height: popup.height)
+        let visible = screen.visibleFrame
+        let x = min(max(anchor.point.x - 24, visible.minX + 4), visible.maxX - size.width - 4)
+        var y = anchor.point.y - 6 - size.height
+        if y < visible.minY { y = anchor.point.y + anchor.lineHeight + 6 } // no room below: go above the line
+        panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
+        panel.orderFrontRegardless()
+    }
+
+    private func hidePopup() {
+        panel.orderOut(nil)
+        anchor = nil
+    }
+
+    func dismiss() {
+        tracker.reset()
+        hidePopup()
+    }
+
+    // MARK: Inserting
+
+    private func insert(at index: Int) {
+        guard popup.matches.indices.contains(index), let q = tracker.query else { return }
+        let emoji = popup.matches[index]
+        let deletes = q.count + 1 // the colon too
+        tracker.reset() // emoji can follow emoji: ":joy::joy:"
+        hidePopup()
+        Prefs.noteUsed(emoji.alias)
+        // After the tap returns, so the swallowed key is fully gone first.
+        DispatchQueue.main.async {
+            for _ in 0..<deletes { Self.post(key: CGKeyCode(kVK_Delete)) }
+            Self.post(key: 0, text: emoji.char)
+        }
+    }
+
+    private static func post(key: CGKeyCode, text: String? = nil) {
+        let source = CGEventSource(stateID: .privateState)
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { continue }
+            e.flags = []
+            if let text {
+                let units = Array(text.utf16)
+                e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            }
+            e.setIntegerValueField(.eventSourceUserData, value: ownEventMarker)
+            e.post(tap: .cghidEventTap)
+        }
+    }
+
+    // MARK: Accessibility lookups
+
+    private static func focusedElement() -> AXUIElement? {
+        var value: AnyObject?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    private static func focusedFieldIsSecure() -> Bool {
+        guard let element = focusedElement() else { return false }
+        var subrole: AnyObject?
+        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+        return subrole as? String == kAXSecureTextFieldSubrole
+    }
+
+    /// The bottom-right of the character before the caret, in screen coordinates.
+    /// Many Electron apps and web pages don't say where the caret is; then the mouse pointer stands in.
+    private static func caretAnchor() -> (point: NSPoint, lineHeight: CGFloat) {
+        let mouse = NSEvent.mouseLocation
+        let fallback = (NSPoint(x: mouse.x, y: mouse.y - 8), CGFloat(16))
+        guard let element = focusedElement() else { return fallback }
+
+        var rangeValue: AnyObject?
+        var range = CFRange()
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success,
+              let rangeValue, CFGetTypeID(rangeValue) == AXValueGetTypeID(),
+              AXValueGetValue(rangeValue as! AXValue, .cfRange, &range) else { return fallback }
+
+        // Zero-length ranges often come back empty, so ask for the character before the caret.
+        var probe = CFRange(location: max(range.location - 1, 0), length: range.location > 0 ? 1 : 0)
+        var boundsValue: AnyObject?
+        var rect = CGRect.zero
+        guard let probeValue = AXValueCreate(.cfRange, &probe),
+              AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, probeValue, &boundsValue) == .success,
+              let boundsValue, CFGetTypeID(boundsValue) == AXValueGetTypeID(),
+              AXValueGetValue(boundsValue as! AXValue, .cgRect, &rect),
+              rect.height > 0 else { return fallback }
+
+        // AX measures from the top-left of the main screen; AppKit from the bottom-left.
+        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
+        return (NSPoint(x: rect.maxX, y: mainHeight - rect.maxY), rect.height)
+    }
+}
