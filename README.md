@@ -60,9 +60,9 @@ The code is three files in `Sources/Colonel`: `Shortcodes.swift` (spotting `:que
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=colonel scripts/release.sh
 ```
 
-This writes `dist/Colonel-<version>.dmg` and prints the `gh release create` command that uploads it. The version comes from the `VERSION` file. Save the notary profile once with `xcrun notarytool store-credentials colonel`. Without the two variables the script still works, but the app is signed ad hoc and not notarized.
+This writes `dist/Colonel-<version>.dmg` and prints the `gh release create` command that uploads it. The version comes from the `VERSION` file. Save the notary profile once with `xcrun notarytool store-credentials colonel`. Without the two variables the script still works, but the app is signed ad hoc and not notarized. Finder lays out the disk image window, so the first run asks to let your terminal control Finder.
 
-To change the icons, edit `assets/icon.svg` or `assets/menubar.svg` and run `scripts/make-icons.sh`.
+To change the icons or the disk image background, edit `assets/icon.svg`, `assets/menubar.svg` or `assets/dmg-background.svg` and run `scripts/make-icons.sh`.
 
 ## Credits
 

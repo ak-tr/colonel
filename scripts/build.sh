@@ -5,13 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=$(cat VERSION)
-APP=dist/Colonel.app
+APP=$(mktemp -d)/Colonel.app # signed outside the repo, where iCloud Drive can't add Finder info
 ARCHS=(--arch arm64 --arch x86_64)
 
 swift build -c release "${ARCHS[@]}"
 BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/Colonel"
 
-rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Colonel"
 cp Resources/emoji.json Resources/AppIcon.icns Resources/MenuBarIcon.pdf Resources/gemoji-LICENSE "$APP/Contents/Resources/"
@@ -24,4 +23,9 @@ else
   codesign --force --options runtime --sign - "$APP"
 fi
 codesign --verify --strict "$APP"
-echo "Built $APP ($VERSION)"
+
+rm -rf dist/Colonel.app
+mkdir -p dist
+ditto --noextattr "$APP" dist/Colonel.app
+rm -rf "$(dirname "$APP")"
+echo "Built dist/Colonel.app ($VERSION)"
