@@ -51,19 +51,22 @@ struct ShortcodeTracker {
 struct Emoji: Equatable {
     let alias: String
     let char: String
+    /// Everyday words for the emoji, from emojilib, such as "wow" for 😮. Only on its first alias.
+    var keywords: [String] = []
 }
 
 enum EmojiSearch {
-    /// Reads the bundled `[[alias, emoji], …]` list made from GitHub's gemoji.
+    /// Reads the bundled `[[alias, emoji, keyword…], …]` list: gemoji's aliases with emojilib's words.
     static func load(_ url: URL) -> [Emoji] {
         guard let data = try? Data(contentsOf: url),
-              let pairs = try? JSONDecoder().decode([[String]].self, from: data) else { return [] }
-        return pairs.compactMap { $0.count == 2 ? Emoji(alias: $0[0], char: $0[1]) : nil }
+              let rows = try? JSONDecoder().decode([[String]].self, from: data) else { return [] }
+        return rows.compactMap { $0.count >= 2 ? Emoji(alias: $0[0], char: $0[1], keywords: Array($0.dropFirst(2))) : nil }
     }
 
-    /// Exact match first, then prefix matches, then substring matches.
-    /// Within each group, recently used emoji come first. One row per emoji.
-    static func matches(for query: String, in all: [Emoji], recent: [String] = [], limit: Int = 8) -> [Emoji] {
+    /// Shortcodes first: exact, then prefix, then substring. With `related`, then emoji tagged
+    /// with the word, then with a word starting with it. Within each group, recently used emoji
+    /// come first. One row per emoji.
+    static func matches(for query: String, in all: [Emoji], recent: [String] = [], related: Bool = true, limit: Int = 8) -> [Emoji] {
         let q = query.lowercased()
         guard !q.isEmpty else { return [] }
         let ranked = all.enumerated().compactMap { index, e -> (Int, Int, Int, Emoji)? in
@@ -71,6 +74,8 @@ enum EmojiSearch {
             if e.alias == q { tier = 0 }
             else if e.alias.hasPrefix(q) { tier = 1 }
             else if e.alias.contains(q) { tier = 2 }
+            else if related && e.keywords.contains(q) { tier = 3 }
+            else if related && e.keywords.contains(where: { $0.hasPrefix(q) }) { tier = 4 }
             else { return nil }
             return (tier, recent.firstIndex(of: e.alias) ?? Int.max, index, e)
         }.sorted { ($0.0, $0.1, $0.2) < ($1.0, $1.1, $1.2) }

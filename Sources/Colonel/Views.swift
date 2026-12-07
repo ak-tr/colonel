@@ -70,7 +70,7 @@ struct MenuView: View {
         Toggle("Enabled", isOn: $state.enabled)
             .disabled(!state.ready)
         if let app = state.frontApp, let id = app.bundleIdentifier {
-            Toggle("Off in \(app.localizedName ?? id)", isOn: Binding(
+            Toggle("Disable in \(app.localizedName ?? id)", isOn: Binding(
                 get: { state.skipped.contains(id) },
                 set: { state.setSkipped(id, $0) }
             ))
@@ -94,6 +94,8 @@ struct SettingsView: View {
         TabView {
             GeneralTab()
                 .tabItem { Label("General", systemImage: "slider.horizontal.3") }
+            AppearanceTab()
+                .tabItem { Label("Appearance", systemImage: "paintpalette") }
             SkippedAppsTab()
                 .tabItem { Label("Skipped Apps", systemImage: "square.grid.2x2") }
             PermissionsTab()
@@ -105,6 +107,7 @@ struct SettingsView: View {
 
 struct GeneralTab: View {
     @AppStorage("minLetters") private var minLetters = 2
+    @AppStorage("related") private var related = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -115,6 +118,12 @@ struct GeneralTab: View {
                 }
             } footer: {
                 Text("Waiting for 2 letters keeps :P and :D from opening the popup.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Include related emoji", isOn: $related)
+            } footer: {
+                Text(":wow also finds 😮 and 🤩, not only shortcodes with “wow” in them.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -129,7 +138,82 @@ struct GeneralTab: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 200)
+        .frame(height: 290)
+    }
+}
+
+struct AppearanceTab: View {
+    @AppStorage("style") private var style = PopupStyle.glass
+    @AppStorage("size") private var size = PopupSize.medium
+    @AppStorage("layout") private var layout = PopupLayout.list
+    @AppStorage("highlight") private var highlight = Highlight.blue
+    @StateObject private var sample = PopupModel()
+
+    private var look: PopupLook { PopupLook(style: style, size: size, layout: layout, highlight: highlight) }
+    private static let samples: [Emoji] = [("saluting_face", "🫡"), ("vulcan_salute", "🖖"), ("medal_military", "🎖️"),
+                                           ("military_helmet", "🪖"), ("star", "⭐")].map { Emoji(alias: $0, char: $1) }
+
+    var body: some View {
+        Form {
+            Section {
+                ZStack {
+                    LinearGradient(colors: [.blue, .purple, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Circle().fill(.teal).frame(width: 120).offset(x: 160, y: -50)
+                    PopupView(model: sample)
+                }
+                .frame(height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .listRowInsets(EdgeInsets())
+                .accessibilityHidden(true)
+            }
+            Section {
+                Picker("Style", selection: $style) {
+                    Text("Liquid Glass").tag(PopupStyle.glass)
+                    Text("Frosted").tag(PopupStyle.frosted)
+                    Text("Solid").tag(PopupStyle.solid)
+                }
+                Picker("Size", selection: $size) {
+                    Text("Small").tag(PopupSize.small)
+                    Text("Medium").tag(PopupSize.medium)
+                    Text("Large").tag(PopupSize.large)
+                }
+                Picker("Layout", selection: $layout) {
+                    Text("List").tag(PopupLayout.list)
+                    Text("Grid").tag(PopupLayout.grid)
+                }
+                LabeledContent("Highlight") {
+                    HStack(spacing: 6) {
+                        ForEach(Highlight.allCases, id: \.self) { h in
+                            Button { highlight = h } label: {
+                                Circle()
+                                    .fill(h == .accent ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center))
+                                                       : AnyShapeStyle(h.color))
+                                    .frame(width: 18, height: 18)
+                                    .padding(2)
+                                    .overlay(Circle().strokeBorder(h == highlight ? h.color : .clear, lineWidth: 2))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(h == .accent ? "Accent colour" : h.rawValue.capitalized)
+                            .accessibilityAddTraits(h == highlight ? .isSelected : [])
+                        }
+                    }
+                }
+            } footer: {
+                if #unavailable(macOS 26) {
+                    Text("Liquid Glass needs macOS 26, so this Mac shows Frosted instead.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .formStyle(.grouped)
+        .frame(height: 400)
+        .task(id: look) {
+            sample.query = "salu"
+            sample.look = look
+            sample.matches = Array(Self.samples.prefix(layout == .grid ? 5 : 3))
+            sample.selection = 0
+        }
     }
 }
 
@@ -166,7 +250,7 @@ struct SkippedAppsTab: View {
                 .frame(height: 28)
             }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
-            Text("You can also choose “Off in this app” from the menu bar.")
+            Text("You can also choose “Disable in” and the app’s name from the menu bar.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(20)
@@ -332,16 +416,79 @@ struct Step: View {
 
 // MARK: - Popup
 
-final class PopupModel: ObservableObject {
-    static let width: CGFloat = 280
-    static let rowHeight: CGFloat = 28
+enum PopupStyle: String, CaseIterable { case glass, frosted, solid }
+enum PopupSize: String, CaseIterable { case small, medium, large }
+enum PopupLayout: String, CaseIterable { case list, grid }
+enum Highlight: String, CaseIterable {
+    case accent, blue, purple, pink, orange, green, graphite
 
+    var color: Color {
+        switch self {
+        case .accent: .accentColor
+        case .blue: .blue
+        case .purple: .purple
+        case .pink: .pink
+        case .orange: .orange
+        case .green: .green
+        case .graphite: .gray
+        }
+    }
+}
+
+/// How the popup looks and how big it is, from the Appearance settings.
+struct PopupLook: Equatable {
+    static let columns = 5
+    var style = PopupStyle.glass
+    var size = PopupSize.medium
+    var layout = PopupLayout.list
+    var highlight = Highlight.blue
+
+    static var current: PopupLook {
+        let d = Prefs.defaults
+        return PopupLook(
+            style: PopupStyle(rawValue: d.string(forKey: "style") ?? "") ?? .glass,
+            size: PopupSize(rawValue: d.string(forKey: "size") ?? "") ?? .medium,
+            layout: PopupLayout(rawValue: d.string(forKey: "layout") ?? "") ?? .list,
+            highlight: Highlight(rawValue: d.string(forKey: "highlight") ?? "") ?? .blue)
+    }
+
+    var rowHeight: CGFloat { [.small: 22, .medium: 28, .large: 36][size]! }
+    var emojiSize: CGFloat { [.small: 14, .medium: 18, .large: 24][size]! }
+    var fontSize: CGFloat { [.small: 11, .medium: 13, .large: 15][size]! }
+    var cell: CGFloat { rowHeight * 1.6 }
+    var radius: CGFloat { style == .glass ? 18 : 10 }
+    var limit: Int { layout == .grid ? 10 : 8 }
+    static let headerHeight: CGFloat = 20
+    static let gridNameHeight: CGFloat = 22
+
+    var width: CGFloat {
+        layout == .grid ? cell * CGFloat(Self.columns) + 4 * CGFloat(Self.columns - 1) + 12
+                        : [.small: 240, .medium: 280, .large: 330][size]!
+    }
+
+    func height(matches: Int, header: Bool) -> CGFloat {
+        guard matches > 0 else { return 54 }
+        let top = header ? Self.headerHeight : 0
+        switch layout {
+        case .list:
+            return top + CGFloat(matches) * rowHeight + 10
+        case .grid:
+            let rows = CGFloat((matches + Self.columns - 1) / Self.columns)
+            return top + rows * cell + (rows - 1) * 4 + Self.gridNameHeight + 12
+        }
+    }
+}
+
+final class PopupModel: ObservableObject {
     @Published var query = ""
     @Published var matches: [Emoji] = []
     @Published var selection = 0
+    @Published var look = PopupLook.current
     var onPick: (Int) -> Void = { _ in }
 
-    var height: CGFloat { matches.isEmpty ? 54 : CGFloat(matches.count) * Self.rowHeight + 10 }
+    /// Every match came from emojilib's words, so none of the shortcodes contain what was typed.
+    var allRelated: Bool { !matches.isEmpty && !matches.contains { $0.alias.contains(query.lowercased()) } }
+    var height: CGFloat { look.height(matches: matches.count, header: allRelated) }
 }
 
 /// A floating panel that never takes focus from the app being typed in.
@@ -364,6 +511,7 @@ final class PopupPanel: NSPanel {
 
 struct PopupView: View {
     @ObservedObject var model: PopupModel
+    private var look: PopupLook { model.look }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -375,16 +523,51 @@ struct PopupView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
             } else {
+                if model.allRelated {
+                    Text("Related to “\(model.query)”")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: PopupLook.headerHeight, alignment: .center)
+                }
+                if look.layout == .grid { grid } else { list }
+            }
+        }
+        .padding(look.layout == .grid ? 6 : 5)
+        .frame(width: look.width, height: model.height, alignment: .topLeading)
+        .modifier(PopupBackground(look: look))
+    }
+
+    private var list: some View {
+        ForEach(Array(model.matches.enumerated()), id: \.offset) { index, emoji in
+            row(emoji, selected: index == model.selection)
+                .contentShape(Rectangle())
+                .onTapGesture { model.onPick(index) }
+        }
+    }
+
+    private var grid: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(look.cell), spacing: 4), count: PopupLook.columns), spacing: 4) {
                 ForEach(Array(model.matches.enumerated()), id: \.offset) { index, emoji in
-                    row(emoji, selected: index == model.selection)
+                    let selected = index == model.selection
+                    Text(emoji.char)
+                        .font(.system(size: look.emojiSize * 1.5))
+                        .frame(width: look.cell, height: look.cell)
+                        .modifier(Selection(look: look, selected: selected, shape: RoundedRectangle(cornerRadius: look.cell * 0.3)))
                         .contentShape(Rectangle())
                         .onTapGesture { model.onPick(index) }
                 }
             }
+            if model.matches.indices.contains(model.selection) {
+                let alias = model.matches[model.selection].alias
+                (Text(":").foregroundColor(.secondary) + Text(alias) + Text(":").foregroundColor(.secondary))
+                    .font(.system(size: 12))
+                    .lineLimit(1)
+                    .padding(.horizontal, 6)
+                    .frame(height: PopupLook.gridNameHeight)
+            }
         }
-        .padding(5)
-        .frame(width: PopupModel.width, height: model.height, alignment: .topLeading)
-        .background(.regularMaterial, in: .rect(cornerRadius: 10))
     }
 
     private func row(_ emoji: Emoji, selected: Bool) -> some View {
@@ -396,15 +579,50 @@ struct PopupView: View {
         let dim = selected ? Color.white.opacity(0.7) : Color.secondary
 
         return HStack(spacing: 8) {
-            Text(emoji.char).font(.system(size: 18)).frame(width: 22)
+            Text(emoji.char).font(.system(size: look.emojiSize)).frame(width: look.emojiSize + 4)
             (Text(":").foregroundColor(dim) + Text(before) + Text(hit).bold() + Text(after) + Text(":").foregroundColor(dim))
-                .font(.system(size: 13))
+                .font(.system(size: look.fontSize))
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
-        .frame(height: PopupModel.rowHeight)
+        .frame(height: look.rowHeight)
         .foregroundStyle(selected ? Color.white : Color.primary)
-        .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Color.accentColor : Color.clear))
+        .modifier(Selection(look: look, selected: selected, shape: RoundedRectangle(cornerRadius: look.style == .glass ? look.rowHeight / 2 : 6)))
+    }
+}
+
+/// The highlight behind the selected emoji.
+struct Selection<S: Shape>: ViewModifier {
+    let look: PopupLook
+    let selected: Bool
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content.background(shape.fill(selected ? look.highlight.color : .clear))
+    }
+}
+
+/// Liquid Glass on macOS 26 and later (Frosted before that), Frosted, or Solid.
+struct PopupBackground: ViewModifier {
+    let look: PopupLook
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: look.radius)
+        switch look.style {
+        case .glass:
+            if #available(macOS 26, *) {
+                // Glass behind the rows, not around them, so the highlight keeps its true colour.
+                content.background { Color.clear.glassEffect(.regular, in: shape) }
+            } else {
+                content.background(.regularMaterial, in: shape)
+            }
+        case .frosted:
+            content.background(.regularMaterial, in: shape)
+        case .solid:
+            content
+                .background(Color(nsColor: .windowBackgroundColor), in: shape)
+                .overlay(shape.strokeBorder(Color(nsColor: .separatorColor)))
+        }
     }
 }

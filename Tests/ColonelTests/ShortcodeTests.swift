@@ -57,6 +57,17 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertTrue(EmojiSearch.matches(for: "", in: all).isEmpty)
     }
 
+    func testRelatedComeAfterShortcodes() {
+        let all = [
+            Emoji(alias: "open_mouth", char: "😮", keywords: ["surprise", "wow"]),
+            Emoji(alias: "wowzers", char: "🤠"),
+            Emoji(alias: "hushed", char: "😯", keywords: ["wowza"]),
+        ]
+        let chars = { (r: [Emoji]) in r.map(\.char) }
+        XCTAssertEqual(chars(EmojiSearch.matches(for: "wow", in: all)), ["🤠", "😮", "😯"])
+        XCTAssertEqual(chars(EmojiSearch.matches(for: "wow", in: all, related: false)), ["🤠"])
+    }
+
     func testBundledDataLoads() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -64,5 +75,6 @@ final class ShortcodeTests: XCTestCase {
         let all = EmojiSearch.load(url)
         XCTAssertGreaterThan(all.count, 1500)
         XCTAssertEqual(EmojiSearch.matches(for: "joy", in: all).first?.char, "😂")
+        XCTAssertEqual(Set(EmojiSearch.matches(for: "wow", in: all).map(\.char)), ["🤩", "😮", "❕", "❗"])
     }
 }

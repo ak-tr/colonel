@@ -10,11 +10,14 @@ enum Prefs {
             "enabled": true,
             "minLetters": 2,
             "skipped": ["com.tinyspeck.slackmacgap", "com.hnc.Discord", "com.github.GitHubClient"],
+            "related": true,
+            "style": "glass", "size": "medium", "layout": "list", "highlight": "blue",
         ])
         return UserDefaults.standard
     }()
 
     static var minLetters: Int { defaults.integer(forKey: "minLetters") }
+    static var related: Bool { defaults.bool(forKey: "related") }
 
     static var recent: [String] { defaults.stringArray(forKey: "recent") ?? [] }
     static func noteUsed(_ alias: String) {
@@ -153,12 +156,24 @@ final class AppState: ObservableObject {
         // While the popup shows matches, it owns these keys.
         if panel.isVisible {
             let count = popup.matches.count
+            let grid = popup.look.layout == .grid
+            // A list wraps around; a grid stops at its edges.
+            let move = { (by: Int) in
+                self.popup.selection = grid ? min(max(self.popup.selection + by, 0), count - 1)
+                                            : (self.popup.selection + by + count) % count
+            }
             switch key {
             case kVK_UpArrow where count > 0:
-                popup.selection = (popup.selection + count - 1) % count
+                move(grid ? -PopupLook.columns : -1)
                 return nil
             case kVK_DownArrow where count > 0:
-                popup.selection = (popup.selection + 1) % count
+                move(grid ? PopupLook.columns : 1)
+                return nil
+            case kVK_LeftArrow where count > 0 && grid:
+                move(-1)
+                return nil
+            case kVK_RightArrow where count > 0 && grid:
+                move(1)
                 return nil
             case kVK_Return where count > 0, kVK_ANSI_KeypadEnter where count > 0,
                  kVK_Tab where count > 0:
@@ -203,7 +218,9 @@ final class AppState: ObservableObject {
         guard let q = tracker.query, q.count >= Prefs.minLetters else { hidePopup(); return }
         if popup.query != q { popup.selection = 0 }
         popup.query = q
-        popup.matches = EmojiSearch.matches(for: q, in: emoji, recent: Prefs.recent)
+        popup.look = .current
+        popup.matches = EmojiSearch.matches(for: q, in: emoji, recent: Prefs.recent,
+                                            related: Prefs.related, limit: popup.look.limit)
         // Let the app draw the typed letter first, then place the popup.
         DispatchQueue.main.async { [weak self] in self?.showPopup() }
     }
@@ -212,7 +229,7 @@ final class AppState: ObservableObject {
         guard tracker.query != nil else { return }
         if !panel.isVisible || anchor == nil { anchor = Self.caretAnchor() }
         guard let anchor, let screen = NSScreen.screens.first(where: { $0.frame.contains(anchor.point) }) ?? NSScreen.main else { return }
-        let size = NSSize(width: PopupModel.width, height: popup.height)
+        let size = NSSize(width: popup.look.width, height: popup.height)
         let visible = screen.visibleFrame
         let x = min(max(anchor.point.x - 24, visible.minX + 4), visible.maxX - size.width - 4)
         var y = anchor.point.y - 6 - size.height
