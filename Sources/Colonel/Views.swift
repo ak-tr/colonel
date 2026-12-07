@@ -208,10 +208,8 @@ struct PermissionsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Step(number: 1, name: "Accessibility", why: "Find the text cursor and type the emoji for you.",
+            Step(number: 1, name: "Accessibility", why: "Notice a colon, find the text cursor and type the emoji for you.",
                  allowed: state.accessibilityAllowed, allow: state.requestAccessibility)
-            Step(number: 2, name: "Input Monitoring", why: "Notice when you type a colon.",
-                 allowed: state.inputMonitoringAllowed, allow: state.requestInputMonitoring)
             Label("Colonel only looks at keys to spot a :shortcode:. Nothing you type is saved, and nothing leaves this Mac.",
                   systemImage: "lock")
                 .font(.caption).foregroundStyle(.secondary)
@@ -263,7 +261,7 @@ struct WelcomeView: View {
                     .frame(width: 96, height: 96)
                 Text("Welcome to Colonel")
                     .font(.system(size: 26, weight: .bold))
-                Text("Type a colon and a few letters in any app, like :joy, and pick an emoji. Colonel needs two permissions to do that.")
+                Text("Type a colon and a few letters in any app, like :joy, and pick an emoji. Colonel needs one permission to do that.")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -272,11 +270,8 @@ struct WelcomeView: View {
             }
             VStack(spacing: 10) {
                 Step(number: 1, name: "Accessibility",
-                     why: "Finds your text cursor so the popup appears right there, and types the emoji in for you.",
+                     why: "Notices when you type a colon, finds your text cursor so the popup appears right there, and types the emoji in for you.",
                      allowed: state.accessibilityAllowed, allow: state.requestAccessibility)
-                Step(number: 2, name: "Input Monitoring",
-                     why: "Notices when you type a colon, so the popup knows when to open.",
-                     allowed: state.inputMonitoringAllowed, allow: state.requestInputMonitoring)
             }
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lock")

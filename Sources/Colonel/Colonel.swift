@@ -33,7 +33,6 @@ final class AppState: ObservableObject {
     /// The last app the user was typing in (never Colonel itself).
     @Published private(set) var frontApp: NSRunningApplication?
     @Published private(set) var accessibilityAllowed = false
-    @Published private(set) var inputMonitoringAllowed = false
     @Published private(set) var ready = false
 
     let popup = PopupModel()
@@ -79,11 +78,10 @@ final class AppState: ObservableObject {
 
     func refreshPermissions() {
         let ax = AXIsProcessTrusted()
-        let im = CGPreflightListenEventAccess()
         if ax != accessibilityAllowed { accessibilityAllowed = ax }
-        if im != inputMonitoringAllowed { inputMonitoringAllowed = im }
-        if ax && im && tap == nil { installTap() }
-        if let tap, !(ax && im) {
+        // Colonel's tap can change events, so Accessibility is all it needs (a listen-only tap would need Input Monitoring).
+        if ax && tap == nil { installTap() }
+        if let tap, !ax {
             CGEvent.tapEnable(tap: tap, enable: false)
             self.tap = nil
         }
@@ -92,13 +90,20 @@ final class AppState: ObservableObject {
     }
 
     func requestAccessibility() {
+        resetAccessibility()
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         openSettingsPane("Privacy_Accessibility")
     }
 
-    func requestInputMonitoring() {
-        _ = CGRequestListenEventAccess()
-        openSettingsPane("Privacy_ListenEvent")
+    /// A switch left over from an earlier build of Colonel still names that build's code, so turning it on
+    /// never applies to this one. Clearing it makes macOS add a fresh switch for the copy that's running.
+    private func resetAccessibility() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let reset = Process()
+        reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        reset.arguments = ["reset", "Accessibility", id]
+        try? reset.run()
+        reset.waitUntilExit()
     }
 
     private func openSettingsPane(_ anchor: String) {

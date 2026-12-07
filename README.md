@@ -13,18 +13,14 @@ Colonel lives in the menu bar and has no Dock icon. It stays out of apps that al
 ## Install
 
 1. Download `Colonel-x.y.z.dmg` from [Releases](../../releases/latest) and drag Colonel to Applications.
-2. Open it. The welcome window asks for two permissions:
-   - **Accessibility**, to find your text cursor and type the emoji in for you.
-   - **Input Monitoring**, to notice when you type a colon.
-3. If Colonel doesn't start working after you allow both, quit it from the menu bar and open it again.
-
-After an update, macOS may ask again. If a switch already looks on but Colonel still asks, select Colonel in that list, remove it with −, and click **Allow** again.
+2. Open it, click **Allow** and turn Colonel on under **Accessibility**. Colonel uses it to notice when you type a colon, find your text cursor and type the emoji in for you.
+3. If Colonel doesn't start working after you allow it, quit it from the menu bar and open it again.
 
 Requires macOS 14 Sonoma or later, on Apple silicon or Intel.
 
 If macOS says it can't check the app for malicious software, that release wasn't notarized. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Colonel.
 
-<p align="center"><img src="docs/welcome.png" width="420" alt="Welcome window asking for Accessibility and Input Monitoring"></p>
+<p align="center"><img src="docs/welcome.png" width="420" alt="Welcome window asking for Accessibility"></p>
 
 ## Privacy
 
@@ -52,7 +48,7 @@ swift test
 scripts/build.sh && open dist/Colonel.app
 ```
 
-Builds are signed ad hoc unless you set `SIGN_IDENTITY`, so macOS asks for the permissions again after each rebuild.
+Builds are signed ad hoc unless you set `SIGN_IDENTITY`, so macOS asks for Accessibility again after each rebuild.
 
 The code is three files in `Sources/Colonel`: `Shortcodes.swift` (spotting `:query` and ranking matches), `Colonel.swift` (the key watcher, popup placement and typing) and `Views.swift` (menu, settings, welcome window and popup).
 
