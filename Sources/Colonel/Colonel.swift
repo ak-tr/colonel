@@ -263,13 +263,15 @@ final class AppState: ObservableObject {
     private func insert(at index: Int) {
         guard popup.matches.indices.contains(index), let q = tracker.query else { return }
         let emoji = popup.matches[index]
-        let deletes = q.count + 1 // the colon too
         tracker.reset() // emoji can follow emoji: ":joy::joy:"
         hidePopup()
         Prefs.noteUsed(emoji.alias)
         // After the tap returns, so the swallowed key is fully gone first.
         DispatchQueue.main.async {
-            for _ in 0..<deletes { Self.post(key: CGKeyCode(kVK_Delete)) }
+            // Typing over the selected ":query" swaps it in one step. Apps that won't select it get deletes.
+            if !Self.selectBeforeCaret(":" + q) {
+                for _ in 0..<q.count + 1 { Self.post(key: CGKeyCode(kVK_Delete)) }
+            }
             // Apps drop the end of a key event's text past about 20 characters, so longer text goes in pieces.
             var piece = ""
             for c in emoji.char {
@@ -303,6 +305,35 @@ final class AppState: ObservableObject {
         return (value as! AXUIElement)
     }
 
+    private static func selectedRange(of element: AXUIElement) -> CFRange? {
+        var value: AnyObject?
+        var range = CFRange()
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID(),
+              AXValueGetValue(value as! AXValue, .cfRange, &range) else { return nil }
+        return range
+    }
+
+    @discardableResult
+    private static func select(_ range: CFRange, in element: AXUIElement) -> Bool {
+        var range = range
+        guard let value = AXValueCreate(.cfRange, &range) else { return false }
+        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
+    }
+
+    /// Selects `text` if it's just before the caret. Puts the caret back and returns false if the app won't.
+    private static func selectBeforeCaret(_ text: String) -> Bool {
+        let length = text.utf16.count // AX ranges count UTF-16 units
+        guard let element = focusedElement(), let caret = selectedRange(of: element),
+              caret.length == 0, caret.location >= length,
+              select(CFRange(location: caret.location - length, length: length), in: element) else { return false }
+        var selected: AnyObject?
+        AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &selected)
+        if selected as? String == text { return true }
+        select(caret, in: element)
+        return false
+    }
+
     private static func focusedFieldIsSecure() -> Bool {
         guard let element = focusedElement() else { return false }
         var subrole: AnyObject?
@@ -315,13 +346,7 @@ final class AppState: ObservableObject {
     private static func caretAnchor() -> (point: NSPoint, lineHeight: CGFloat) {
         let mouse = NSEvent.mouseLocation
         let fallback = (NSPoint(x: mouse.x, y: mouse.y - 8), CGFloat(16))
-        guard let element = focusedElement() else { return fallback }
-
-        var rangeValue: AnyObject?
-        var range = CFRange()
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeValue) == .success,
-              let rangeValue, CFGetTypeID(rangeValue) == AXValueGetTypeID(),
-              AXValueGetValue(rangeValue as! AXValue, .cfRange, &range) else { return fallback }
+        guard let element = focusedElement(), let range = selectedRange(of: element) else { return fallback }
 
         // Zero-length ranges often come back empty, so ask for the character before the caret.
         var probe = CFRange(location: max(range.location - 1, 0), length: range.location > 0 ? 1 : 0)
