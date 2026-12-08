@@ -120,7 +120,7 @@ struct GeneralTab: View {
                     ForEach(1...4, id: \.self) { Text($0 == 1 ? "1 letter" : "\($0) letters").tag($0) }
                 }
             } footer: {
-                Text("Waiting for 2 letters keeps :P and :D from opening the popup.")
+                Text(":P and :D only open the popup at 1 letter.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -134,7 +134,7 @@ struct GeneralTab: View {
                 .pickerStyle(.segmented)
                 Toggle("Include related emoji", isOn: $related)
             } footer: {
-                Text(":wow also finds 😮 and 🤩, not only shortcodes with “wow” in them." + Self.languageNote)
+                Text(":wow finds 😮 and 🤩." + Self.languageNote)
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -155,10 +155,7 @@ struct GeneralTab: View {
     /// Names the other languages searched, from the Mac's language list.
     private static let languageNote: String = {
         let names = EmojiSearch.languages.compactMap { Locale.current.localizedString(forLanguageCode: $0.code) }
-        guard !names.isEmpty else {
-            return " Add a language in System Settings › General › Language & Region to search in it too."
-        }
-        return " Also searches in \(ListFormatter.localizedString(byJoining: names)), from your Mac’s languages."
+        return names.isEmpty ? "" : " Also searches in \(ListFormatter.localizedString(byJoining: names))."
     }()
 }
 
@@ -220,7 +217,7 @@ struct AppearanceTab: View {
                 }
             } footer: {
                 if #unavailable(macOS 26) {
-                    Text("Liquid Glass needs macOS 26, so this Mac shows Frosted instead.")
+                    Text("Liquid Glass needs macOS 26.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -245,9 +242,6 @@ struct ShortcodesTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: "Make your own shortcodes for any emoji or text, like :shrug for ¯\\_(ツ)_/¯ or :lgtm for 👍✅.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 List(state.custom.keys.sorted(), id: \.self, selection: $selection) { key in
                     HStack {
@@ -286,8 +280,6 @@ struct ShortcodesTab: View {
                 .padding(6)
             }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
-            Text("Shortcodes use letters, numbers, _, + and -. Yours come before the built-in ones.")
-                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(20)
         .frame(height: 360)
@@ -300,7 +292,7 @@ struct SkippedAppsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Colonel stays off in these apps, because they have their own :shortcode: autocomplete.")
+            Text("Colonel is off in these apps.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
@@ -327,8 +319,6 @@ struct SkippedAppsTab: View {
                 .frame(height: 28)
             }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
-            Text("You can also choose “Disable in” and the app’s name from the menu bar.")
-                .font(.caption).foregroundStyle(.secondary)
         }
         .padding(20)
         .frame(height: 360)
@@ -369,9 +359,9 @@ struct PermissionsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Step(number: 1, name: "Accessibility", why: "Notice a colon, find the text cursor and type the emoji for you.",
+            Step(number: 1, name: "Accessibility", why: "To see what you type and insert emoji.",
                  allowed: state.accessibilityAllowed, allow: state.requestAccessibility)
-            Label("Colonel only looks at keys to spot a :shortcode:. Nothing you type is saved, and nothing leaves this Mac.",
+            Label("Colonel doesn’t save what you type or connect to the internet.",
                   systemImage: "lock")
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -422,7 +412,7 @@ struct WelcomeView: View {
                     .frame(width: 96, height: 96)
                 Text("Welcome to Colonel")
                     .font(.system(size: 26, weight: .bold))
-                Text("Type a colon and a few letters in any app, like :joy, and pick an emoji. Colonel needs one permission to do that.")
+                Text("Type a colon and a few letters in any app, like :joy, to pick an emoji.")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -431,13 +421,12 @@ struct WelcomeView: View {
             }
             VStack(spacing: 10) {
                 Step(number: 1, name: "Accessibility",
-                     why: "Notices when you type a colon, finds your text cursor so the popup appears right there, and types the emoji in for you.",
+                     why: "To see what you type and insert emoji.",
                      allowed: state.accessibilityAllowed, allow: state.requestAccessibility)
             }
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lock")
-                (Text("Your typing stays on this Mac. ").fontWeight(.semibold).foregroundColor(.primary)
-                    + Text("Colonel only watches for a colon followed by letters and forgets every other key straight away. It never saves what you type, apart from a short list of emoji you picked recently, never reacts in password fields, and never connects to the internet."))
+                Text("Colonel doesn’t save what you type or connect to the internet.")
                     .font(.system(size: 12))
                     .fixedSize(horizontal: false, vertical: true)
             }

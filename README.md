@@ -6,15 +6,15 @@
 
 <p align="center"><img src="docs/hero.png" width="600" alt="Replying &quot;At ease, soldier :salu&quot; to &quot;What are my orders, Colonel Akif?&quot; opens a popup with the saluting face emoji selected"></p>
 
-Type a colon and a couple of letters, like `:joy`, in Messages, Notes, Safari or almost any other app. A small popup appears at your text cursor. Use the arrow keys to pick, Return or Tab to insert, Esc to close. A typo like `:thumsup` still finds 👍.
+Type a colon and a few letters, like `:joy`, in almost any app. A popup shows matching emoji at your cursor. Pick one with the arrow keys and press Return or Tab, or press Esc to close it.
 
-Colonel lives in the menu bar and has no Dock icon. It stays out of apps that already have their own shortcode autocomplete (Slack, Discord, GitHub Desktop), and you can change that list.
+Colonel lives in the menu bar. It's off in Slack, Discord and GitHub Desktop, which have their own shortcode autocomplete.
 
 ## Install
 
 1. Download `Colonel-x.y.z.dmg` from [Releases](../../releases/latest) and drag Colonel to Applications.
-2. Open it, click **Allow** and turn Colonel on under **Accessibility**. Colonel uses it to notice when you type a colon, find your text cursor and type the emoji in for you.
-3. If Colonel doesn't start working after you allow it, quit it from the menu bar and open it again.
+2. Open it, click **Allow** and turn Colonel on under **Accessibility**.
+3. If it doesn't start working, quit it from the menu bar and open it again.
 
 Requires macOS 14 Sonoma or later, on Apple silicon or Intel.
 
@@ -24,7 +24,7 @@ If macOS says it can't check the app for malicious software, that release wasn't
 
 ## Privacy
 
-Colonel reads keystrokes only to spot a colon followed by letters. It doesn't keep or log what you type, it stays silent in password fields, and it makes no network connections. The only thing it stores is a short list of the emoji you picked recently, so they can rank first.
+Colonel doesn't save what you type or connect to the internet. It only keeps a list of the emoji you used recently, so they show up first.
 
 ## Menu and settings
 
@@ -32,13 +32,13 @@ The menu-bar icon dims when Colonel is off in the current app.
 
 <p align="center"><img src="docs/menu.png" alt="The menu in Messages, in Slack (skipped) and before permissions are granted"></p>
 
-- **Show suggestions after** 1 to 4 letters. The default, 2, keeps `:P` and `:D` from opening the popup.
-- **Skin tone**: 👋 to 👋🏿. Emoji that come in skin tones use the one you pick.
-- **Include related emoji**: `:wow` also finds 😮 and 🤩, not only shortcodes with "wow" in them. It also searches in the other languages on your Mac (System Settings › General › Language & Region), so `:herz`, `:corazon` and `:сердце` find ❤️. Languages typed with an input method, such as Japanese or Chinese, aren't covered. On by default.
+- **Show suggestions after** 1 to 4 letters. At 1, `:P` and `:D` open the popup.
+- **Skin tone** for emoji that have one.
+- **Include related emoji**: `:wow` finds 😮 and 🤩. It also searches in the other languages set on your Mac, so `:herz` and `:corazon` find ❤️. Languages typed with an input method, like Japanese or Chinese, aren't supported.
 - **Open at login**.
-- **Appearance**: Liquid Glass (macOS 26), Frosted or Solid; small, medium or large; a list or a grid of emoji; and the highlight colour.
-- **Shortcodes**: make your own, such as `:shrug` for ¯\\\_(ツ)\_/¯ or `:lgtm` for 👍✅. Yours come before the built-in ones.
-- **Skipped Apps**: add any app with +, or choose **Disable in** *app name* from the menu.
+- **Appearance**: Liquid Glass (macOS 26), Frosted or Solid, three sizes, a list or a grid, and the highlight colour.
+- **Shortcodes**: your own, like `:shrug` for ¯\\\_(ツ)\_/¯.
+- **Skipped Apps**: apps Colonel stays off in. **Disable in** in the menu adds the current app.
 
 ## Build from source
 
@@ -62,13 +62,17 @@ The code is three files in `Sources/Colonel`: `Shortcodes.swift` (spotting `:que
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=colonel scripts/release.sh
 ```
 
-This writes `dist/Colonel-<version>.dmg` and prints the `gh release create` command that uploads it. The version comes from the `VERSION` file. Save the notary profile once with `xcrun notarytool store-credentials colonel`. Without the two variables the script still works, but the app is signed ad hoc and not notarized. Finder lays out the disk image window, so the first run asks to let your terminal control Finder.
+This makes `dist/Colonel-<version>.dmg`, using the version in `VERSION`, and prints the `gh release create` command to upload it. Save the notary profile once with `xcrun notarytool store-credentials colonel`. Without the two variables the app is signed ad hoc and not notarized. The first run asks to let your terminal control Finder, which lays out the disk image window.
 
 To change the icons or the disk image background, edit `assets/icon.svg`, `assets/menubar.svg` or `assets/dmg-background.svg` and run `scripts/make-icons.sh`.
 
 ## Credits
 
-Emoji names come from GitHub's [gemoji](https://github.com/github/gemoji), MIT licensed (see `Resources/gemoji-LICENSE`). Related words come from Mu-An Chiou's [emojilib](https://github.com/muan/emojilib), MIT licensed (see `Resources/emojilib-LICENSE`). Words in other languages come from [Unicode CLDR](https://cldr.unicode.org) annotations, under the Unicode License v3 (see `Resources/unicode-LICENSE`); `scripts/make-languages.py` rebuilds them.
+- Shortcodes: GitHub's [gemoji](https://github.com/github/gemoji) (MIT)
+- Related words: [emojilib](https://github.com/muan/emojilib) by Mu-An Chiou (MIT)
+- Other languages: [Unicode CLDR](https://cldr.unicode.org) (Unicode License v3), rebuilt with `scripts/make-languages.py`
+
+Their licences are in `Resources`.
 
 ## Licence
 
