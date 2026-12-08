@@ -34,7 +34,7 @@ The menu-bar icon dims when Colonel is off in the current app.
 
 - **Show suggestions after** 1 to 4 letters. The default, 2, keeps `:P` and `:D` from opening the popup.
 - **Skin tone**: 👋 to 👋🏿. Emoji that come in skin tones use the one you pick.
-- **Include related emoji**: `:wow` also finds 😮 and 🤩, not only shortcodes with "wow" in them. On by default.
+- **Include related emoji**: `:wow` also finds 😮 and 🤩, not only shortcodes with "wow" in them. It also searches in the other languages on your Mac (System Settings › General › Language & Region), so `:herz`, `:corazon` and `:сердце` find ❤️. Languages typed with an input method, such as Japanese or Chinese, aren't covered. On by default.
 - **Open at login**.
 - **Appearance**: Liquid Glass (macOS 26), Frosted or Solid; small, medium or large; a list or a grid of emoji; and the highlight colour.
 - **Shortcodes**: make your own, such as `:shrug` for ¯\\\_(ツ)\_/¯ or `:lgtm` for 👍✅. Yours come before the built-in ones.
@@ -68,7 +68,7 @@ To change the icons or the disk image background, edit `assets/icon.svg`, `asset
 
 ## Credits
 
-Emoji names come from GitHub's [gemoji](https://github.com/github/gemoji), MIT licensed (see `Resources/gemoji-LICENSE`). Related words come from Mu-An Chiou's [emojilib](https://github.com/muan/emojilib), MIT licensed (see `Resources/emojilib-LICENSE`).
+Emoji names come from GitHub's [gemoji](https://github.com/github/gemoji), MIT licensed (see `Resources/gemoji-LICENSE`). Related words come from Mu-An Chiou's [emojilib](https://github.com/muan/emojilib), MIT licensed (see `Resources/emojilib-LICENSE`). Words in other languages come from [Unicode CLDR](https://cldr.unicode.org) annotations, under the Unicode License v3 (see `Resources/unicode-LICENSE`); `scripts/make-languages.py` rebuilds them.
 
 ## Licence
 

@@ -47,7 +47,8 @@ final class AppState: ObservableObject {
     let popup = PopupModel()
     private lazy var panel = PopupPanel(model: popup)
     private var tracker = ShortcodeTracker()
-    private let emoji = Bundle.main.url(forResource: "emoji", withExtension: "json").map(EmojiSearch.load) ?? []
+    private let emoji = Bundle.main.url(forResource: "emoji", withExtension: "json")
+        .map { EmojiSearch.load($0, languages: EmojiSearch.languages.map(\.url)) } ?? []
     private var tap: CFMachPort?
     private var anchor: (point: NSPoint, lineHeight: CGFloat)?
     private var timer: Timer?

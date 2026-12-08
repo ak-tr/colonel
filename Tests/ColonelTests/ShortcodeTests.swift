@@ -12,6 +12,8 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertEqual(typed(":smi"), "smi")
         XCTAssertEqual(typed("see you :joy"), "joy")
         XCTAssertEqual(typed("line one\n:+1"), "+1")
+        XCTAssertEqual(typed(":corazón"), "corazón")
+        XCTAssertEqual(typed(":сердце"), "сердце")
     }
 
     func testIgnoresTimesAndURLs() {
@@ -92,11 +94,28 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertTrue(EmojiSearch.matches(for: "thu", in: [Emoji(alias: "tha", char: "x")]).isEmpty) // too short to guess
     }
 
+    private let resources = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Resources")
+
+    func testOtherLanguages() {
+        let all = EmojiSearch.load(resources.appendingPathComponent("emoji.json"),
+                                   languages: ["de", "es", "ru"].map { resources.appendingPathComponent("languages/\($0).json") })
+        let found = { (q: String) in EmojiSearch.matches(for: q, in: all).map(\.char) }
+        for q in ["herz", "corazón", "CORAZON", "сердце"] { // no accent and any case work too
+            XCTAssertTrue(found(q).contains("❤️"), "\(q): \(found(q))")
+        }
+        XCTAssertTrue(found("herz").prefix(3).contains("❤️"), "\(found("herz"))") // not 🇧🇦 for :bosnia_herzegovina:
+        XCTAssertEqual(found("katze").first, "🐈")
+        XCTAssertEqual(EmojiSearch.fold("Cœur Fuß"), "coeur fuss")
+        XCTAssertEqual(found("joy").first, "😂") // English shortcodes still come first
+        XCTAssertTrue(EmojiSearch.matches(for: "freudentränen", in: all).map(\.char).contains("😂"))
+        let englishOnly = EmojiSearch.load(resources.appendingPathComponent("emoji.json"))
+        XCTAssertFalse(EmojiSearch.matches(for: "herz", in: englishOnly).map(\.char).contains("❤️"))
+    }
+
     func testBundledDataLoads() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Resources/emoji.json")
-        let all = EmojiSearch.load(url)
+        let all = EmojiSearch.load(resources.appendingPathComponent("emoji.json"))
         XCTAssertGreaterThan(all.count, 1500)
         XCTAssertEqual(EmojiSearch.matches(for: "joy", in: all).first?.char, "😂")
         XCTAssertEqual(Set(EmojiSearch.matches(for: "wow", in: all).map(\.char)), ["🤩", "😮", "❕", "❗"])

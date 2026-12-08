@@ -7,8 +7,9 @@ struct ShortcodeTracker {
     /// Whether a colon typed now would start a shortcode (start of text or after whitespace).
     private var atBoundary = true
 
+    /// Letters in any script, so :herz, :corazón and :сердце all work.
     static func isQueryCharacter(_ c: Character) -> Bool {
-        c.isASCII && (c.isLetter || c.isNumber || c == "_" || c == "+" || c == "-")
+        c.isLetter || c.isNumber || c == "_" || c == "+" || c == "-"
     }
 
     /// The caret may have moved (click, arrow keys, app switch): forget everything.
@@ -51,12 +52,15 @@ struct ShortcodeTracker {
 struct Emoji: Equatable {
     let alias: String
     let char: String
-    /// Everyday words for the emoji, from emojilib, such as "wow" for 😮. Only on its first alias.
+    /// Everyday words for the emoji, such as "wow" for 😮 (emojilib) and "herz" for ❤️ (CLDR),
+    /// folded with `EmojiSearch.fold`. Only on its first alias.
     var keywords: [String] = []
+    /// Its short names in other languages, such as "rotes herz" for ❤️, folded. Only on its first alias.
+    var names: [String] = []
 
     /// The same emoji in a skin tone (1 light to 5 dark; 0 leaves it yellow), when it comes in skin tones.
     func toned(_ tone: Int) -> Emoji {
-        Emoji(alias: alias, char: Self.toned(char, tone), keywords: keywords)
+        Emoji(alias: alias, char: Self.toned(char, tone), keywords: keywords, names: names)
     }
 
     static func toned(_ text: String, _ tone: Int) -> String {
@@ -78,33 +82,68 @@ struct Emoji: Equatable {
 }
 
 enum EmojiSearch {
-    /// Reads the bundled `[[alias, emoji, keyword…], …]` list: gemoji's aliases with emojilib's words.
-    static func load(_ url: URL) -> [Emoji] {
-        guard let data = try? Data(contentsOf: url),
-              let rows = try? JSONDecoder().decode([[String]].self, from: data) else { return [] }
-        return rows.compactMap { $0.count >= 2 ? Emoji(alias: $0[0], char: $0[1], keywords: Array($0.dropFirst(2))) : nil }
+    /// Reads the bundled `[[alias, emoji, keyword…], …]` list (gemoji's aliases with emojilib's words),
+    /// adding names and words from each `[[emoji, name, word…], …]` language file.
+    static func load(_ url: URL, languages: [URL] = []) -> [Emoji] {
+        let read = { (url: URL) in (try? JSONDecoder().decode([[String]].self, from: Data(contentsOf: url))) ?? [] }
+        var more: [String: (names: [String], words: [String])] = [:]
+        for row in languages.flatMap(read) where row.count >= 2 {
+            more[plain(row[0]), default: ([], [])].names.append(fold(row[1]))
+            more[plain(row[0])]!.words += row.dropFirst(2).map(fold)
+        }
+        var given = Set<String>()
+        return read(url).compactMap { row in
+            guard row.count >= 2 else { return nil }
+            let extra = given.insert(plain(row[1])).inserted ? more[plain(row[1])] : nil
+            return Emoji(alias: row[0], char: row[1], keywords: row.dropFirst(2).map(fold) + (extra?.words ?? []),
+                         names: extra?.names ?? [])
+        }
     }
 
-    /// Shortcodes first: exact, then prefix, then substring. With `related`, then emoji tagged
-    /// with the word, then with a word starting with it. Last, from 4 letters, shortcodes one typo
-    /// away (:thumsup). Within each group, recently used emoji come first. One row per emoji.
+    /// The bundled language files for the languages in System Settings › General › Language & Region.
+    static var languages: [(code: String, url: URL)] {
+        var seen = Set<String>()
+        return Locale.preferredLanguages.compactMap { id in
+            guard var code = Locale(identifier: id).language.languageCode?.identifier else { return nil }
+            if code == "nb" || code == "nn" { code = "no" } // CLDR files Norwegian under "no"
+            guard seen.insert(code).inserted,
+                  let url = Bundle.main.url(forResource: code, withExtension: "json", subdirectory: "languages") else { return nil }
+            return (code, url)
+        }
+    }
+
+    /// Lowercase without accents, so :corazon finds corazón, :coeur cœur and :fuss fuß.
+    static func fold(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: "œ", with: "oe").replacingOccurrences(of: "æ", with: "ae")
+            .replacingOccurrences(of: "ß", with: "ss")
+    }
+
+    private static func plain(_ emoji: String) -> String { emoji.replacingOccurrences(of: "\u{FE0F}", with: "") }
+
+    /// Shortcodes that are or start with the query, then (with `related`) emoji tagged with it as a
+    /// word, so :herz finds ❤️ before :bosnia_herzegovina:. Then shortcodes containing it, emoji with
+    /// a word starting with it and, from 4 letters, shortcodes one typo away (:thumsup). Within each
+    /// group, recently used emoji come first, then those with the shortest name containing it
+    /// ("katze" is 🐈, "rotes herz" ❤️). One row per emoji.
     static func matches(for query: String, in all: [Emoji], recent: [String] = [], related: Bool = true, limit: Int = 8) -> [Emoji] {
-        let q = query.lowercased()
+        let q = fold(query)
         guard !q.isEmpty else { return [] }
-        let ranked = all.enumerated().compactMap { index, e -> (Int, Int, Int, Emoji)? in
+        let ranked = all.enumerated().compactMap { index, e -> (Int, Int, Int, Int, Emoji)? in
             let tier: Int
             if e.alias == q { tier = 0 }
             else if e.alias.hasPrefix(q) { tier = 1 }
-            else if e.alias.contains(q) { tier = 2 }
-            else if related && e.keywords.contains(q) { tier = 3 }
+            else if related && e.keywords.contains(q) { tier = 2 }
+            else if e.alias.contains(q) { tier = 3 }
             else if related && e.keywords.contains(where: { $0.hasPrefix(q) }) { tier = 4 }
             else if q.count >= 4 && oneTypoAway(q, e.alias) { tier = 5 }
             else { return nil }
-            return (tier, recent.firstIndex(of: e.alias) ?? Int.max, index, e)
-        }.sorted { ($0.0, $0.1, $0.2) < ($1.0, $1.1, $1.2) }
+            let name = e.names.filter { $0.contains(q) }.map(\.count).min() ?? Int.max
+            return (tier, recent.firstIndex(of: e.alias) ?? Int.max, name, index, e)
+        }.sorted { ($0.0, $0.1, $0.2, $0.3) < ($1.0, $1.1, $1.2, $1.3) }
 
         var seen = Set<String>()
-        return Array(ranked.map(\.3).filter { seen.insert($0.char).inserted }.prefix(limit))
+        return Array(ranked.map(\.4).filter { seen.insert($0.char).inserted }.prefix(limit))
     }
 
     /// Whether `typed` is the start of `alias` with one letter wrong, missing, extra or swapped.

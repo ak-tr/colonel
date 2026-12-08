@@ -134,7 +134,7 @@ struct GeneralTab: View {
                 .pickerStyle(.segmented)
                 Toggle("Include related emoji", isOn: $related)
             } footer: {
-                Text(":wow also finds 😮 and 🤩, not only shortcodes with “wow” in them.")
+                Text(":wow also finds 😮 and 🤩, not only shortcodes with “wow” in them." + Self.languageNote)
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -151,6 +151,15 @@ struct GeneralTab: View {
         .formStyle(.grouped)
         .frame(height: 320)
     }
+
+    /// Names the other languages searched, from the Mac's language list.
+    private static let languageNote: String = {
+        let names = EmojiSearch.languages.compactMap { Locale.current.localizedString(forLanguageCode: $0.code) }
+        guard !names.isEmpty else {
+            return " Add a language in System Settings › General › Language & Region to search in it too."
+        }
+        return " Also searches in \(ListFormatter.localizedString(byJoining: names)), from your Mac’s languages."
+    }()
 }
 
 struct AppearanceTab: View {
@@ -556,7 +565,7 @@ final class PopupModel: ObservableObject {
 
     /// Every match came from emojilib's words, so none of the shortcodes contain what was typed.
     var allRelated: Bool {
-        let q = query.lowercased()
+        let q = EmojiSearch.fold(query)
         return !matches.contains { $0.alias.contains(q) } && matches.contains { $0.keywords.contains { $0.hasPrefix(q) } }
     }
     var height: CGFloat { look.height(matches: matches.count, header: allRelated) }
