@@ -68,6 +68,30 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertEqual(chars(EmojiSearch.matches(for: "wow", in: all, related: false)), ["🤠"])
     }
 
+    func testSkinTones() {
+        XCTAssertEqual(Emoji.toned("👍", 3), "👍🏽")
+        XCTAssertEqual(Emoji.toned("☝️", 1), "☝🏻")
+        XCTAssertEqual(Emoji.toned("🏃‍♀️", 5), "🏃🏿‍♀️")
+        XCTAssertEqual(Emoji.toned("🧑‍🤝‍🧑", 2), "🧑🏼‍🤝‍🧑🏼")
+        XCTAssertEqual(Emoji.toned("🤝", 4), "🤝🏾")
+        XCTAssertEqual(Emoji.toned("👨‍👩‍👧", 3), "👨‍👩‍👧")
+        XCTAssertEqual(Emoji.toned("😂", 3), "😂")
+        XCTAssertEqual(Emoji.toned("👍", 0), "👍")
+        XCTAssertEqual(Emoji.toned("👍✅", 3), "👍🏽✅")
+    }
+
+    func testOneTypo() {
+        XCTAssertTrue(EmojiSearch.oneTypoAway("thumsup", "thumbsup")) // missing
+        XCTAssertTrue(EmojiSearch.oneTypoAway("thummbs", "thumbsup")) // extra
+        XCTAssertTrue(EmojiSearch.oneTypoAway("thunbs", "thumbsup")) // wrong
+        XCTAssertTrue(EmojiSearch.oneTypoAway("htumbs", "thumbsup")) // swapped
+        XCTAssertFalse(EmojiSearch.oneTypoAway("thmbsp", "thumbsup"))
+        XCTAssertFalse(EmojiSearch.oneTypoAway("tada", "rocket"))
+        let all = [Emoji(alias: "thumbsup", char: "👍")]
+        XCTAssertEqual(EmojiSearch.matches(for: "thumsup", in: all).map(\.char), ["👍"])
+        XCTAssertTrue(EmojiSearch.matches(for: "thu", in: [Emoji(alias: "tha", char: "x")]).isEmpty) // too short to guess
+    }
+
     func testBundledDataLoads() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -76,5 +100,10 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertGreaterThan(all.count, 1500)
         XCTAssertEqual(EmojiSearch.matches(for: "joy", in: all).first?.char, "😂")
         XCTAssertEqual(Set(EmojiSearch.matches(for: "wow", in: all).map(\.char)), ["🤩", "😮", "❕", "❗"])
+        XCTAssertEqual(EmojiSearch.matches(for: "thumsup", in: all).first?.char, "👍")
+        // Every emoji that takes a skin tone stays one character with it.
+        let toned = all.filter { $0.toned(3).char != $0.char }
+        XCTAssertGreaterThan(toned.count, 250)
+        XCTAssertTrue(toned.allSatisfy { $0.toned(3).char.count == 1 })
     }
 }

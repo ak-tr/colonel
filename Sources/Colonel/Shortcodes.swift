@@ -53,6 +53,28 @@ struct Emoji: Equatable {
     let char: String
     /// Everyday words for the emoji, from emojilib, such as "wow" for 😮. Only on its first alias.
     var keywords: [String] = []
+
+    /// The same emoji in a skin tone (1 light to 5 dark; 0 leaves it yellow), when it comes in skin tones.
+    func toned(_ tone: Int) -> Emoji {
+        Emoji(alias: alias, char: Self.toned(char, tone), keywords: keywords)
+    }
+
+    static func toned(_ text: String, _ tone: Int) -> String {
+        guard (1...5).contains(tone), let modifier = Unicode.Scalar(0x1F3FA + tone) else { return text }
+        let scalars = Array(text.unicodeScalars)
+        // 🤝 between two people (🧑‍🤝‍🧑) takes its tone from them.
+        let takesTone = { (s: Unicode.Scalar) in s.properties.isEmojiModifierBase && !(s == "\u{1F91D}" && scalars.count > 1) }
+        let people = scalars.filter(takesTone).count
+        // Families (👨‍👩‍👧) don't come in skin tones; couples (👩‍❤️‍👨) and 🧑‍🤝‍🧑 do.
+        guard people == 1 || (people == 2 && scalars.contains { $0 == "\u{2764}" || $0 == "\u{1F91D}" }) else { return text }
+        var out = String.UnicodeScalarView()
+        for s in scalars {
+            if s == "\u{FE0F}" && out.last == modifier { continue } // ☝️ becomes ☝🏽, not ☝🏽️
+            out.append(s)
+            if takesTone(s) { out.append(modifier) }
+        }
+        return String(out)
+    }
 }
 
 enum EmojiSearch {
@@ -64,8 +86,8 @@ enum EmojiSearch {
     }
 
     /// Shortcodes first: exact, then prefix, then substring. With `related`, then emoji tagged
-    /// with the word, then with a word starting with it. Within each group, recently used emoji
-    /// come first. One row per emoji.
+    /// with the word, then with a word starting with it. Last, from 4 letters, shortcodes one typo
+    /// away (:thumsup). Within each group, recently used emoji come first. One row per emoji.
     static func matches(for query: String, in all: [Emoji], recent: [String] = [], related: Bool = true, limit: Int = 8) -> [Emoji] {
         let q = query.lowercased()
         guard !q.isEmpty else { return [] }
@@ -76,11 +98,27 @@ enum EmojiSearch {
             else if e.alias.contains(q) { tier = 2 }
             else if related && e.keywords.contains(q) { tier = 3 }
             else if related && e.keywords.contains(where: { $0.hasPrefix(q) }) { tier = 4 }
+            else if q.count >= 4 && oneTypoAway(q, e.alias) { tier = 5 }
             else { return nil }
             return (tier, recent.firstIndex(of: e.alias) ?? Int.max, index, e)
         }.sorted { ($0.0, $0.1, $0.2) < ($1.0, $1.1, $1.2) }
 
         var seen = Set<String>()
         return Array(ranked.map(\.3).filter { seen.insert($0.char).inserted }.prefix(limit))
+    }
+
+    /// Whether `typed` is the start of `alias` with one letter wrong, missing, extra or swapped.
+    static func oneTypoAway(_ typed: String, _ alias: String) -> Bool {
+        let t = Array(typed), a = Array(alias)
+        return (t.count - 1...t.count + 1).contains { n in n <= a.count && oneEdit(t, Array(a.prefix(n))) }
+    }
+
+    private static func oneEdit(_ x: [Character], _ y: [Character]) -> Bool {
+        let (s, l) = x.count <= y.count ? (x, y) : (y, x)
+        guard l.count - s.count <= 1, let i = s.indices.first(where: { s[$0] != l[$0] }) ?? (s.count < l.count ? s.count : nil)
+        else { return false } // too far apart, or the same
+        if s.count < l.count { return s[i...] == l[(i + 1)...] } // a letter missing or extra
+        return s[(i + 1)...] == l[(i + 1)...] // a wrong letter
+            || (i + 1 < s.count && s[i] == l[i + 1] && s[i + 1] == l[i] && s[(i + 2)...] == l[(i + 2)...]) // two swapped
     }
 }

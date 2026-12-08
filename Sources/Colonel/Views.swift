@@ -96,6 +96,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "slider.horizontal.3") }
             AppearanceTab()
                 .tabItem { Label("Appearance", systemImage: "paintpalette") }
+            ShortcodesTab()
+                .tabItem { Label("Shortcodes", systemImage: "text.badge.plus") }
             SkippedAppsTab()
                 .tabItem { Label("Skipped Apps", systemImage: "square.grid.2x2") }
             PermissionsTab()
@@ -108,6 +110,7 @@ struct SettingsView: View {
 struct GeneralTab: View {
     @AppStorage("minLetters") private var minLetters = 2
     @AppStorage("related") private var related = true
+    @AppStorage("skinTone") private var skinTone = 0
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -121,6 +124,14 @@ struct GeneralTab: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
+                Picker("Skin tone", selection: $skinTone) {
+                    ForEach(0..<6, id: \.self) { tone in
+                        Text(Emoji.toned("👋", tone))
+                            .accessibilityLabel(["Default", "Light", "Medium light", "Medium", "Medium dark", "Dark"][tone])
+                            .tag(tone)
+                    }
+                }
+                .pickerStyle(.segmented)
                 Toggle("Include related emoji", isOn: $related)
             } footer: {
                 Text(":wow also finds 😮 and 🤩, not only shortcodes with “wow” in them.")
@@ -138,7 +149,7 @@ struct GeneralTab: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 290)
+        .frame(height: 320)
     }
 }
 
@@ -214,6 +225,63 @@ struct AppearanceTab: View {
             sample.matches = Array(Self.samples.prefix(layout == .grid ? 5 : 3))
             sample.selection = 0
         }
+    }
+}
+
+struct ShortcodesTab: View {
+    @EnvironmentObject var state: AppState
+    @State private var selection: String?
+    @State private var name = ""
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: "Make your own shortcodes for any emoji or text, like :shrug for ¯\\_(ツ)_/¯ or :lgtm for 👍✅.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                List(state.custom.keys.sorted(), id: \.self, selection: $selection) { key in
+                    HStack {
+                        Text(":\(key):")
+                        Spacer()
+                        Text(state.custom[key] ?? "").lineLimit(1)
+                    }
+                }
+                Divider()
+                HStack(spacing: 8) {
+                    Button {
+                        if let selection { state.custom[selection] = nil }
+                        selection = nil
+                    } label: {
+                        Image(systemName: "minus").frame(width: 24, height: 22)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Remove selected shortcode")
+                    .disabled(selection == nil)
+                    TextField("Shortcode", text: $name, prompt: Text("shrug"))
+                        .labelsHidden()
+                        .onChange(of: name) { _, new in
+                            let clean = String(new.lowercased().filter(ShortcodeTracker.isQueryCharacter))
+                            if clean != name { name = clean }
+                        }
+                    TextField("Emoji or text", text: $text, prompt: Text(verbatim: "¯\\_(ツ)_/¯"))
+                        .labelsHidden()
+                    Button("Add") {
+                        state.custom[name] = text
+                        selection = name
+                        name = ""
+                        text = ""
+                    }
+                    .disabled(name.isEmpty || text.isEmpty)
+                }
+                .padding(6)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
+            Text("Shortcodes use letters, numbers, _, + and -. Yours come before the built-in ones.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .frame(height: 360)
     }
 }
 
@@ -487,7 +555,10 @@ final class PopupModel: ObservableObject {
     var onPick: (Int) -> Void = { _ in }
 
     /// Every match came from emojilib's words, so none of the shortcodes contain what was typed.
-    var allRelated: Bool { !matches.isEmpty && !matches.contains { $0.alias.contains(query.lowercased()) } }
+    var allRelated: Bool {
+        let q = query.lowercased()
+        return !matches.contains { $0.alias.contains(q) } && matches.contains { $0.keywords.contains { $0.hasPrefix(q) } }
+    }
     var height: CGFloat { look.height(matches: matches.count, header: allRelated) }
 }
 
@@ -553,6 +624,8 @@ struct PopupView: View {
                     let selected = index == model.selection
                     Text(emoji.char)
                         .font(.system(size: look.emojiSize * 1.5))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.3)
                         .frame(width: look.cell, height: look.cell)
                         .modifier(Selection(look: look, selected: selected, shape: RoundedRectangle(cornerRadius: look.cell * 0.3)))
                         .contentShape(Rectangle())
@@ -579,7 +652,7 @@ struct PopupView: View {
         let dim = selected ? Color.white.opacity(0.7) : Color.secondary
 
         return HStack(spacing: 8) {
-            Text(emoji.char).font(.system(size: look.emojiSize)).frame(width: look.emojiSize + 4)
+            Text(emoji.char).font(.system(size: look.emojiSize)).lineLimit(1).fixedSize().frame(minWidth: look.emojiSize + 4)
             (Text(":").foregroundColor(dim) + Text(before) + Text(hit).bold() + Text(after) + Text(":").foregroundColor(dim))
                 .font(.system(size: look.fontSize))
                 .lineLimit(1)

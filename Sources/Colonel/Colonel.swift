@@ -11,6 +11,7 @@ enum Prefs {
             "minLetters": 2,
             "skipped": ["com.tinyspeck.slackmacgap", "com.hnc.Discord", "com.github.GitHubClient"],
             "related": true,
+            "skinTone": 0,
             "style": "glass", "size": "medium", "layout": "list", "highlight": "blue",
         ])
         return UserDefaults.standard
@@ -18,6 +19,7 @@ enum Prefs {
 
     static var minLetters: Int { defaults.integer(forKey: "minLetters") }
     static var related: Bool { defaults.bool(forKey: "related") }
+    static var skinTone: Int { defaults.integer(forKey: "skinTone") }
 
     static var recent: [String] { defaults.stringArray(forKey: "recent") ?? [] }
     static func noteUsed(_ alias: String) {
@@ -32,6 +34,10 @@ final class AppState: ObservableObject {
     }
     @Published var skipped = Prefs.defaults.stringArray(forKey: "skipped") ?? [] {
         didSet { Prefs.defaults.set(skipped, forKey: "skipped") }
+    }
+    /// The user's own shortcodes, such as "shrug" for ¯\_(ツ)_/¯.
+    @Published var custom = Prefs.defaults.dictionary(forKey: "custom") as? [String: String] ?? [:] {
+        didSet { Prefs.defaults.set(custom, forKey: "custom") }
     }
     /// The last app the user was typing in (never Colonel itself).
     @Published private(set) var frontApp: NSRunningApplication?
@@ -219,8 +225,11 @@ final class AppState: ObservableObject {
         if popup.query != q { popup.selection = 0 }
         popup.query = q
         popup.look = .current
-        popup.matches = EmojiSearch.matches(for: q, in: emoji, recent: Prefs.recent,
+        // The user's own shortcodes go first, so they win ties.
+        let mine = custom.sorted { $0.key < $1.key }.map { Emoji(alias: $0.key, char: $0.value) }
+        popup.matches = EmojiSearch.matches(for: q, in: mine + emoji, recent: Prefs.recent,
                                             related: Prefs.related, limit: popup.look.limit)
+            .map { $0.toned(Prefs.skinTone) }
         // Let the app draw the typed letter first, then place the popup.
         DispatchQueue.main.async { [weak self] in self?.showPopup() }
     }
@@ -260,7 +269,13 @@ final class AppState: ObservableObject {
         // After the tap returns, so the swallowed key is fully gone first.
         DispatchQueue.main.async {
             for _ in 0..<deletes { Self.post(key: CGKeyCode(kVK_Delete)) }
-            Self.post(key: 0, text: emoji.char)
+            // Apps drop the end of a key event's text past about 20 characters, so longer text goes in pieces.
+            var piece = ""
+            for c in emoji.char {
+                if piece.utf16.count + c.utf16.count > 20 { Self.post(key: 0, text: piece); piece = "" }
+                piece.append(c)
+            }
+            Self.post(key: 0, text: piece)
         }
     }
 

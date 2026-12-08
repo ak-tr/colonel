@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/hero.png" width="600" alt="Replying &quot;At ease, soldier :salu&quot; to &quot;What are my orders, Colonel Akif?&quot; opens a popup with the saluting face emoji selected"></p>
 
-Type a colon and a couple of letters, like `:joy`, in Messages, Notes, Safari or almost any other app. A small popup appears at your text cursor. Use the arrow keys to pick, Return or Tab to insert, Esc to close.
+Type a colon and a couple of letters, like `:joy`, in Messages, Notes, Safari or almost any other app. A small popup appears at your text cursor. Use the arrow keys to pick, Return or Tab to insert, Esc to close. A typo like `:thumsup` still finds 👍.
 
 Colonel lives in the menu bar and has no Dock icon. It stays out of apps that already have their own shortcode autocomplete (Slack, Discord, GitHub Desktop), and you can change that list.
 
@@ -33,9 +33,11 @@ The menu-bar icon dims when Colonel is off in the current app.
 <p align="center"><img src="docs/menu.png" alt="The menu in Messages, in Slack (skipped) and before permissions are granted"></p>
 
 - **Show suggestions after** 1 to 4 letters. The default, 2, keeps `:P` and `:D` from opening the popup.
+- **Skin tone**: 👋 to 👋🏿. Emoji that come in skin tones use the one you pick.
 - **Include related emoji**: `:wow` also finds 😮 and 🤩, not only shortcodes with "wow" in them. On by default.
 - **Open at login**.
 - **Appearance**: Liquid Glass (macOS 26), Frosted or Solid; small, medium or large; a list or a grid of emoji; and the highlight colour.
+- **Shortcodes**: make your own, such as `:shrug` for ¯\\\_(ツ)\_/¯ or `:lgtm` for 👍✅. Yours come before the built-in ones.
 - **Skipped Apps**: add any app with +, or choose **Disable in** *app name* from the menu.
 
 ## Build from source
