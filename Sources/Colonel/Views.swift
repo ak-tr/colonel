@@ -164,9 +164,11 @@ struct AppearanceTab: View {
     @AppStorage("size") private var size = PopupSize.medium
     @AppStorage("layout") private var layout = PopupLayout.list
     @AppStorage("highlight") private var highlight = Highlight.blue
+    @AppStorage("highlightCustom") private var custom = ""
+    @State private var colorPanel = ColorPanelTarget()
     @StateObject private var sample = PopupModel()
 
-    private var look: PopupLook { PopupLook(style: style, size: size, layout: layout, highlight: highlight) }
+    private var look: PopupLook { PopupLook(style: style, size: size, layout: layout, highlight: highlight, custom: custom) }
     private static let samples: [Emoji] = [("saluting_face", "🫡"), ("vulcan_salute", "🖖"), ("medal_military", "🎖️"),
                                            ("military_helmet", "🪖"), ("star", "⭐")].map { Emoji(alias: $0, char: $1) }
 
@@ -201,16 +203,19 @@ struct AppearanceTab: View {
                 LabeledContent("Highlight") {
                     HStack(spacing: 6) {
                         ForEach(Highlight.allCases, id: \.self) { h in
-                            Button { highlight = h } label: {
+                            Button {
+                                highlight = h
+                                if h == .custom { pickColour() }
+                            } label: {
                                 Circle()
-                                    .fill(h == .accent ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center))
+                                    .fill(h == .custom ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .blue, .purple, .red], center: .center))
                                                        : AnyShapeStyle(h.color))
                                     .frame(width: 18, height: 18)
                                     .padding(2)
-                                    .overlay(Circle().strokeBorder(h == highlight ? h.color : .clear, lineWidth: 2))
+                                    .overlay(Circle().strokeBorder(h == highlight ? look.highlightColor : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(h == .accent ? "Accent colour" : h.rawValue.capitalized)
+                            .accessibilityLabel(h == .custom ? "Choose a colour" : h.rawValue.capitalized)
                             .accessibilityAddTraits(h == highlight ? .isSelected : [])
                         }
                     }
@@ -231,6 +236,39 @@ struct AppearanceTab: View {
             sample.matches = Array(Self.samples.prefix(layout == .grid ? 5 : 3))
             sample.selection = 0
         }
+    }
+
+    private func pickColour() {
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = false
+        panel.color = NSColor(look.highlightColor)
+        colorPanel.onChange = { custom = $0.hex }
+        panel.setTarget(colorPanel)
+        panel.setAction(#selector(ColorPanelTarget.changed))
+        panel.orderFront(nil)
+    }
+}
+
+/// Passes on each colour picked in the macOS Colors window.
+final class ColorPanelTarget: NSObject {
+    var onChange: (NSColor) -> Void = { _ in }
+    @objc func changed(_ panel: NSColorPanel) { onChange(panel.color) }
+}
+
+extension NSColor {
+    /// "#RRGGBB" in sRGB, as the custom highlight is saved.
+    var hex: String {
+        let c = usingColorSpace(.sRGB) ?? .systemBlue
+        let byte = { (x: CGFloat) in lround(min(max(x, 0), 1) * 255) }
+        return String(format: "#%02X%02X%02X", byte(c.redComponent), byte(c.greenComponent), byte(c.blueComponent))
+    }
+}
+
+extension Color {
+    /// From "#RRGGBB". Anything else gives teal.
+    init(hex: String) {
+        let v = hex.count == 7 ? UInt32(hex.dropFirst(), radix: 16) ?? 0x30B0C7 : 0x30B0C7
+        self.init(.sRGB, red: Double(v >> 16 & 0xFF) / 255, green: Double(v >> 8 & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
 }
 
@@ -486,11 +524,11 @@ enum PopupStyle: String, CaseIterable { case glass, frosted, solid }
 enum PopupSize: String, CaseIterable { case small, medium, large }
 enum PopupLayout: String, CaseIterable { case list, grid }
 enum Highlight: String, CaseIterable {
-    case accent, blue, purple, pink, orange, green, graphite
+    case custom, blue, purple, pink, orange, green, graphite
 
     var color: Color {
         switch self {
-        case .accent: .accentColor
+        case .custom: .clear // see PopupLook.highlightColor
         case .blue: .blue
         case .purple: .purple
         case .pink: .pink
@@ -508,6 +546,9 @@ struct PopupLook: Equatable {
     var size = PopupSize.medium
     var layout = PopupLayout.list
     var highlight = Highlight.blue
+    /// The colour picked for `.custom`, as "#RRGGBB".
+    var custom = ""
+    var highlightColor: Color { highlight == .custom ? Color(hex: custom) : highlight.color }
 
     static var current: PopupLook {
         let d = Prefs.defaults
@@ -515,7 +556,8 @@ struct PopupLook: Equatable {
             style: PopupStyle(rawValue: d.string(forKey: "style") ?? "") ?? .glass,
             size: PopupSize(rawValue: d.string(forKey: "size") ?? "") ?? .medium,
             layout: PopupLayout(rawValue: d.string(forKey: "layout") ?? "") ?? .list,
-            highlight: Highlight(rawValue: d.string(forKey: "highlight") ?? "") ?? .blue)
+            highlight: Highlight(rawValue: d.string(forKey: "highlight") ?? "") ?? .blue,
+            custom: d.string(forKey: "highlightCustom") ?? "")
     }
 
     var rowHeight: CGFloat { [.small: 22, .medium: 28, .large: 36][size]! }
@@ -670,7 +712,7 @@ struct Selection<S: Shape>: ViewModifier {
     let shape: S
 
     func body(content: Content) -> some View {
-        content.background(shape.fill(selected ? look.highlight.color : .clear))
+        content.background(shape.fill(selected ? look.highlightColor : .clear))
     }
 }
 
