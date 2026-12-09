@@ -4,6 +4,14 @@
 
 <p align="center">Emoji autocomplete for your whole Mac.</p>
 
+<p align="center">
+  <a href="https://github.com/ak-tr/colonel/releases/latest"><img src="https://img.shields.io/github/v/release/ak-tr/colonel?label=release" alt="Latest release"></a>
+  <a href="https://github.com/ak-tr/colonel/releases"><img src="https://img.shields.io/github/downloads/ak-tr/colonel/total" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-blue?logo=apple" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Swift-5.9-orange?logo=swift&amp;logoColor=white" alt="Swift 5.9">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ak-tr/colonel" alt="MIT licence"></a>
+</p>
+
 <p align="center"><img src="docs/hero.png" width="600" alt="Replying &quot;At ease, soldier :salu&quot; to &quot;What are my orders, Colonel Akif?&quot; opens a popup with the saluting face emoji selected"></p>
 
 Type a colon and a few letters, like `:joy`, in almost any app. A popup shows matching emoji at your cursor. Pick one with the arrow keys and press Return or Tab, or press Esc to close it.
@@ -40,37 +48,15 @@ The menu-bar icon dims when Colonel is off in the current app.
 - **Shortcodes**: your own, like `:shrug` for ¯\\\_(ツ)\_/¯.
 - **Skipped Apps**: apps Colonel stays off in. **Disable in** in the menu adds the current app.
 
-## Build from source
+## Development
 
-Needs Xcode 15 or later.
-
-```bash
-swift test
-```
-
-```bash
-scripts/build.sh && open dist/Colonel.app
-```
-
-Builds are signed ad hoc unless you set `SIGN_IDENTITY`, so macOS asks for Accessibility again after each rebuild.
-
-The code is three files in `Sources/Colonel`: `Shortcodes.swift` (spotting `:query` and ranking matches), `Colonel.swift` (the key watcher, popup placement and typing) and `Views.swift` (menu, settings, welcome window and popup).
-
-## Making a release
-
-```bash
-SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" NOTARY_PROFILE=colonel scripts/release.sh
-```
-
-This makes `dist/Colonel-<version>.dmg`, using the version in `VERSION`, and prints the `gh release create` command to upload it. Save the notary profile once with `xcrun notarytool store-credentials colonel`. Without the two variables the app is signed ad hoc and not notarized. The first run asks to let your terminal control Finder, which lays out the disk image window.
-
-To change the icons or the disk image background, edit `assets/icon.svg`, `assets/menubar.svg` or `assets/dmg-background.svg` and run `scripts/make-icons.sh`.
+To build Colonel yourself or make a release, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Credits
 
 - Shortcodes: GitHub's [gemoji](https://github.com/github/gemoji) (MIT)
 - Related words: [emojilib](https://github.com/muan/emojilib) by Mu-An Chiou (MIT)
-- Other languages: [Unicode CLDR](https://cldr.unicode.org) (Unicode License v3), rebuilt with `scripts/make-languages.py`
+- Other languages: [Unicode CLDR](https://cldr.unicode.org) (Unicode License v3)
 
 Their licences are in `Resources`.
 
