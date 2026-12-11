@@ -134,10 +134,10 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Shows macOS's own prompt, whose Open System Settings button takes the user to the switch.
     func requestAccessibility() {
         resetAccessibility()
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-        openSettingsPane("Privacy_Accessibility")
     }
 
     /// A switch left over from an earlier build of Colonel still names that build's code, so turning it on
@@ -149,10 +149,6 @@ final class AppState: ObservableObject {
         reset.arguments = ["reset", "Accessibility", id]
         try? reset.run()
         reset.waitUntilExit()
-    }
-
-    private func openSettingsPane(_ anchor: String) {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
     }
 
     // MARK: Event tap
