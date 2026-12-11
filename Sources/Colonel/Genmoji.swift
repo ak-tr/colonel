@@ -87,22 +87,43 @@ enum GenmojiStore {
 // MARK: - Saving
 
 enum SaveGenmojiWindow {
+    private static var popover: NSPopover?
     private static var window: NSWindow?
 
+    /// Opens under Colonel's menu-bar icon, or in a window if the icon can't be found.
     static func show(_ state: AppState) {
+        popover?.close()
         window?.close()
-        let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        w.title = "Save Genmoji"
-        w.isReleasedWhenClosed = false
-        w.contentViewController = NSHostingController(
-            rootView: SaveGenmojiView(glyph: GenmojiStore.readClipboardIfAllowed(), close: { [weak w] in w?.close() })
-                .environmentObject(state)
+        let host = NSHostingController(
+            rootView: SaveGenmojiView(glyph: GenmojiStore.readClipboardIfAllowed(), close: close).environmentObject(state)
         )
-        w.center()
-        window = w
         NSApp.activate(ignoringOtherApps: true)
-        w.makeKeyAndOrderFront(nil)
-        w.orderFrontRegardless()
+        // SwiftUI's MenuBarExtra doesn't expose its status item, but its button is the only view in the one
+        // status-bar window that's on screen (AppKit keeps spare ones off screen).
+        let icon = NSApp.windows.first { w in
+            w.className.contains("StatusBarWindow") && NSScreen.screens.contains { $0.frame.intersects(w.frame) }
+        }
+        if let button = icon?.contentView {
+            let p = NSPopover()
+            p.behavior = .transient
+            p.contentViewController = host
+            p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            p.contentViewController?.view.window?.makeKey()
+            popover = p
+        } else {
+            let w = NSWindow(contentViewController: host)
+            w.title = "Save Genmoji"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            w.makeKeyAndOrderFront(nil)
+            window = w
+        }
+    }
+
+    static func close() {
+        popover?.performClose(nil)
+        window?.close()
     }
 }
 
@@ -113,61 +134,92 @@ struct SaveGenmojiView: View {
     @State private var name = ""
     @State private var failed = false
     @State private var notGenmoji = false
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             if let glyph {
-                Image(nsImage: NSImage(data: glyph.data) ?? NSImage())
-                    .resizable()
-                    .frame(width: 96, height: 96)
-                    .accessibilityLabel(glyph.description)
+                let image = NSImage(data: glyph.data) ?? NSImage()
+                ZStack {
+                    // The Genmoji's own colours, blurred, as a glow behind it.
+                    Image(nsImage: image).resizable().frame(width: 88, height: 88).blur(radius: 22).opacity(0.55)
+                    Image(nsImage: image).resizable().frame(width: 88, height: 88)
+                        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+                }
+                .frame(height: 112)
+                .accessibilityLabel(glyph.description)
                 Text(glyph.description)
-                    .font(.system(size: 13))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 2) {
-                    Text(":").foregroundStyle(.secondary)
-                    TextField("Shortcode", text: $name, prompt: Text("name"))
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: name) { _, new in
-                            let clean = String(new.lowercased().filter(ShortcodeTracker.isQueryCharacter))
-                            if clean != name { name = clean }
-                            failed = false
-                        }
-                        .onSubmit(save)
-                    Text(":").foregroundStyle(.secondary)
-                }
-                Text(problem ?? " ")
+                nameField
+                Label(problem ?? " ", systemImage: "exclamationmark.circle.fill")
                     .font(.caption)
                     .foregroundStyle(.red)
-                HStack {
-                    Spacer()
-                    Button("Cancel", action: close)
-                        .keyboardShortcut(.cancelAction)
-                    Button("Save", action: save)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(name.isEmpty || problem != nil)
-                }
+                    .opacity(problem == nil ? 0 : 1)
+                Button(action: save) { Text("Save").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.isEmpty || problem != nil)
             } else {
                 // macOS lets an app read the clipboard without asking only when you paste into it.
-                Image(systemName: "doc.on.clipboard")
-                    .font(.system(size: 40))
+                Image(systemName: notGenmoji ? "questionmark.square.dashed" : "doc.on.clipboard")
+                    .font(.system(size: 30, weight: .light))
                     .foregroundStyle(.secondary)
+                    .frame(width: 72, height: 72)
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 Text(notGenmoji ? "That isn’t a Genmoji. Copy one in Messages first." : "Paste the Genmoji you copied.")
+                    .font(.callout)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Spacer()
-                    Button("Cancel", action: close)
-                        .keyboardShortcut(.cancelAction)
-                    PasteButton(supportedContentTypes: [.flatRTFD], payloadAction: paste)
-                }
+                PasteButton(supportedContentTypes: [.flatRTFD], payloadAction: paste)
+                    .controlSize(.large)
             }
         }
-        .padding(24)
-        .frame(width: 340)
+        .padding(20)
+        .frame(width: 280)
         .onPasteCommand(of: [.flatRTFD], perform: paste)
+        .onExitCommand(perform: close)
+        .onAppear { nameFocused = true }
+    }
+
+    /// The shortcode as it's typed, colons included.
+    private var nameField: some View {
+        HStack(spacing: 1) {
+            Text(":")
+            // As wide as the name (or the prompt), so the closing colon sits right after it.
+            Text(name.isEmpty ? "name" : name).hidden().overlay(
+                TextField("Shortcode", text: $name, prompt: Text("name").foregroundStyle(.secondary))
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(.primary)
+                    .frame(width: nil)
+                    .padding(.trailing, -4)
+                    .focused($nameFocused)
+                .onChange(of: name) { _, new in
+                    let clean = String(new.lowercased().filter(ShortcodeTracker.isQueryCharacter))
+                    if clean != name { name = clean }
+                    failed = false
+                }
+                .onSubmit(save)
+            )
+            .padding(.trailing, 2)
+            Text(":")
+        }
+        .font(.system(size: 15, design: .monospaced))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 34)
+        .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(problem != nil ? Color.red : nameFocused ? Color.accentColor : Color.secondary.opacity(0.3),
+                              lineWidth: nameFocused || problem != nil ? 1.5 : 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture { nameFocused = true }
     }
 
     private func paste(_ providers: [NSItemProvider]) {
@@ -177,6 +229,7 @@ struct SaveGenmojiView: View {
             DispatchQueue.main.async {
                 glyph = found
                 notGenmoji = found == nil
+                nameFocused = true
             }
         }
     }
