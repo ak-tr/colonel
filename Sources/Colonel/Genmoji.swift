@@ -157,7 +157,7 @@ struct SaveGenmojiView: View {
                 nameField
                 if let problem {
                     Label {
-                        Text(problem).foregroundStyle(.primary)
+                        Text(problem).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
                     }
