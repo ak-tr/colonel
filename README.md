@@ -30,6 +30,64 @@ If macOS says it can't check the app for malicious software, that release wasn't
 
 <p align="center"><img src="docs/welcome.png" width="420" alt="Welcome window asking for Accessibility"></p>
 
+## Features
+
+Features marked *macOS only* rely on something only Apple's platforms have.
+
+### Related emoji
+
+Turn on **Include related emoji** in Settings to search by everyday words as well as shortcodes. `:wow` finds 🤩 and 😮.
+
+<p align="center"><img src="docs/related.png" width="440" alt="Typing :wow shows star-struck and open-mouth faces under the heading Related to wow"></p>
+
+### Other languages
+
+Related emoji also searches in the other languages set on your Mac, so `:fuego` finds 🔥 and `:katze` finds 🐈. Languages typed with an input method, like Japanese or Chinese, aren't supported.
+
+<p align="center"><img src="docs/languages.png" width="440" alt="Typing :fuego after a Spanish sentence shows the fire emoji first"></p>
+
+### Typos
+
+Once you've typed four letters, a shortcode with one letter wrong still matches, so `:thumsup` finds 👍.
+
+### Skin tone
+
+Pick a skin tone in Settings and every emoji that has one uses it.
+
+### Recent emoji first
+
+Emoji you've used lately move to the top of the list.
+
+### Your own shortcodes
+
+Add shortcodes for any text in **Settings › Shortcodes**, like `:shrug` for ¯\\\_(ツ)\_/¯.
+
+### Genmoji
+
+*macOS 15 or later only.* Copy a Genmoji in Messages and **Save Copied Genmoji…** appears in Colonel's menu. Give it a shortcode and it shows up in the popup with everything else.
+
+| Save it | Use it |
+| :---: | :---: |
+| <img src="docs/genmoji-save.png" width="300" alt="Popover with a cat Genmoji, its description and the shortcode :inky:"> | <img src="docs/genmoji-use.png" width="400" alt="Typing :in shows the saved cat Genmoji first, above innocent and other emoji"> |
+
+Colonel pastes a Genmoji, so it replaces what's on your clipboard. Messages, Notes and Mail get the Genmoji, and apps that only take pictures get an image.
+
+### Appearance
+
+Choose the popup's style, size, layout and highlight colour in **Settings › Appearance**. Liquid Glass is *macOS 26 or later only*. On older versions it looks frosted.
+
+| Liquid Glass | Grid | Solid, small |
+| :---: | :---: | :---: |
+| <img src="docs/look-glass.png" width="260" alt="The popup as a glass list"> | <img src="docs/look-grid.png" width="260" alt="The popup as a grid of hearts with a purple highlight"> | <img src="docs/look-solid.png" width="260" alt="A small solid popup with an orange highlight"> |
+
+### Skipped apps
+
+Colonel stays off in apps with their own shortcodes, like Slack, Discord and GitHub Desktop. Turn it off anywhere else with **Disable in** in the menu, or in **Settings › Skipped Apps**.
+
+### Times and links
+
+A colon only starts a shortcode at the start of a line or after a space, so `12:30` and `https://` never open the popup.
+
 ## Privacy
 
 Colonel doesn't save what you type or connect to the internet. It only keeps a list of the emoji you used recently, so they show up first.
@@ -38,16 +96,11 @@ Colonel doesn't save what you type or connect to the internet. It only keeps a l
 
 The menu-bar icon dims when Colonel is off in the current app.
 
-<p align="center"><img src="docs/menu.png" alt="The menu in Messages, in Slack (skipped) and before permissions are granted"></p>
+| In Messages | In Slack, which is skipped | Before you allow access |
+| :---: | :---: | :---: |
+| <img src="docs/menu-messages.png" width="260" alt="Menu with Enabled checked and Disable in Messages highlighted"> | <img src="docs/menu-skipped.png" width="260" alt="Menu with Disable in Slack checked, noting Slack has its own shortcodes"> | <img src="docs/menu-permissions.png" width="260" alt="Menu saying Colonel can't see typing yet, with Allow Access highlighted"> |
 
-- **Show suggestions after** 1 to 4 letters. At 1, `:P` and `:D` open the popup.
-- **Skin tone** for emoji that have one.
-- **Include related emoji**: `:wow` finds 😮 and 🤩. It also searches in the other languages set on your Mac, so `:herz` and `:corazon` find ❤️. Languages typed with an input method, like Japanese or Chinese, aren't supported.
-- **Open at login**.
-- **Appearance**: Liquid Glass (macOS 26), Frosted or Solid, three sizes, a list or a grid, and the highlight colour.
-- **Shortcodes**: your own, like `:shrug` for ¯\\\_(ツ)\_/¯.
-- **Save Copied Genmoji…** (macOS 15 or later): copy a Genmoji in Messages and this appears in the menu. Choose it and give the Genmoji a shortcode. Colonel pastes it, so it replaces what's on your clipboard. Messages, Notes and Mail get the Genmoji, and apps that only take pictures get an image.
-- **Skipped Apps**: apps Colonel stays off in. **Disable in** in the menu adds the current app.
+Settings also has **Show suggestions after** 1 to 4 letters (at 1, `:P` and `:D` open the popup) and **Open at login**.
 
 ## Development
 
