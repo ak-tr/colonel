@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Colonel/Colonel.csproj" />
+  <Project Path="Colonel.Core/Colonel.Core.csproj" />
+  <Project Path="Colonel.Tests/Colonel.Tests.csproj" />
+</Solution>

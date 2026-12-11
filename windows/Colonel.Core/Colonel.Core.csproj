@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Spotting :query and ranking matches, with no Windows APIs, so it builds and tests anywhere. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Colonel</RootNamespace>
+  </PropertyGroup>
+</Project>
