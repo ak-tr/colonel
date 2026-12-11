@@ -68,7 +68,7 @@ Add shortcodes for any text in **Settings › Shortcodes**, like `:shrug` for ¯
 
 | Save it | Use it |
 | :---: | :---: |
-| <img src="docs/genmoji-save.png" width="300" alt="Popover with a cat Genmoji, its description and the shortcode :inky:"> | <img src="docs/genmoji-use.png" width="400" alt="Typing :in shows the saved cat Genmoji first, above innocent and other emoji"> |
+| <img src="docs/genmoji-save.png" width="360" alt="Popover with a cat Genmoji, its description and the shortcode :inky:"> | <img src="docs/genmoji-use.png" width="440" alt="Typing :in shows the saved cat Genmoji first, above innocent and other emoji"> |
 
 Colonel pastes a Genmoji, so it replaces what's on your clipboard. Messages, Notes and Mail get the Genmoji, and apps that only take pictures get an image.
 
