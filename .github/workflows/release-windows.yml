@@ -1,0 +1,33 @@
+name: Release (Windows)
+
+# Builds the Windows installer for a version tag and adds it to that tag's GitHub release, beside the
+# Mac disk image, which is made on a Mac (mac/scripts/release.sh).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test windows/Colonel.Tests
+      - run: choco install innosetup --no-progress -y
+      - run: windows/scripts/release.ps1
+        shell: pwsh
+      - name: Add to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          # Whichever of the two platforms gets there first makes the release.
+          gh release view $tag *> $null
+          if ($LASTEXITCODE) { gh release create $tag --title "Colonel $($tag.TrimStart('v'))" --generate-notes }
+          gh release upload $tag (Get-Item windows/dist/Colonel-*-Setup.exe).FullName --clobber

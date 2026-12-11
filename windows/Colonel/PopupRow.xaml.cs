@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
-using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.UI.Xaml.Media;
 
 namespace Colonel;
 
@@ -10,48 +9,41 @@ namespace Colonel;
 /// every key press is what made a list control slow.
 internal sealed partial class PopupRow : UserControl
 {
+    private readonly Picture picture;
     private bool selected, pointerOver;
-    /// This row's emoji picture, reused for each emoji it shows.
-    private WriteableBitmap? picture;
-    private byte[]? shown;
+    private PopupLook? look;
 
     public PopupRow(Action picked)
     {
         InitializeComponent();
+        picture = new Picture(Glyph);
         PointerEntered += (_, _) => { pointerOver = true; UpdateState(); };
         PointerExited += (_, _) => { pointerOver = false; UpdateState(); };
         PointerCanceled += (_, _) => { pointerOver = false; UpdateState(); };
         Tapped += (_, _) => picked();
     }
 
-    public void Set(Emoji emoji, string query, bool isSelected)
+    public void Set(Emoji emoji, string query, bool isSelected, PopupLook look, Brush highlight)
     {
+        if (look != this.look)
+        {
+            this.look = look;
+            Back.Height = look.RowHeight;
+            Box.Width = new GridLength(look.EmojiBox);
+            Glyph.Width = Glyph.Height = look.EmojiBox;
+            Label.FontSize = look.TextSize;
+            Pill.Height = look.RowHeight / 2;
+        }
+        Pill.Fill = highlight;
         var alias = emoji.Alias;
         var q = query.ToLowerInvariant();
         var at = alias.IndexOf(q, StringComparison.Ordinal);
-        ShowPicture(EmojiImages.Pixels(emoji.Char));
+        picture.Show(EmojiImages.Pixels(emoji.Char));
         Before.Text = at < 0 ? alias : alias[..at];
         Hit.Text = at < 0 ? "" : alias.Substring(at, q.Length);
         After.Text = at < 0 ? "" : alias[(at + q.Length)..];
         selected = isSelected;
         UpdateState();
-    }
-
-    /// Copying pixels into the same picture is much quicker than making a new one.
-    private void ShowPicture(byte[]? pixels)
-    {
-        if (ReferenceEquals(pixels, shown)) return;
-        shown = pixels;
-        if (pixels == null)
-        {
-            Glyph.Source = null;
-            return;
-        }
-        var size = (int)Math.Sqrt(pixels.Length / 4);
-        if (picture == null || picture.PixelWidth != size) picture = new WriteableBitmap(size, size);
-        using (var stream = picture.PixelBuffer.AsStream()) stream.Write(pixels);
-        picture.Invalidate();
-        Glyph.Source = picture;
     }
 
     private void UpdateState() => VisualStateManager.GoToState(this,

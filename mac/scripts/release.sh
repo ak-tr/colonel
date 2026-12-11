@@ -73,4 +73,5 @@ fi
 
 echo "Made $DMG. To publish:"
 echo "  git tag v$VERSION && git push origin v$VERSION"
-echo "  gh release create v$VERSION $DMG --title \"Colonel $VERSION\" --generate-notes"
+# Pushing the tag also starts the Windows installer's build, which makes the release if it's first.
+echo "  gh release create v$VERSION $DMG --title \"Colonel $VERSION\" --generate-notes || gh release upload v$VERSION $DMG"

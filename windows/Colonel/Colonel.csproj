@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
@@ -12,17 +12,34 @@
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <RuntimeIdentifier>win-$(Platform.ToLower())</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Colonel.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Colonel is in English; leave out the libraries' translations. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- One version for both apps. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\VERSION').Trim())</Version>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <!-- Only WinUI and what it needs, not the whole Windows App SDK with its AI models and search. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Colonel.Core\Colonel.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Assets\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The emoji and words, shared with the Mac app. -->
     <Content Include="..\..\shared\data\**\*" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The compiled XAML and its resource index. The build makes them, but without the whole Windows App SDK
+       nothing copies them when publishing, and the app can't open without them. -->
+  <Target Name="PublishCompiledXaml" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <CompiledXaml Include="$(OutDir)$(AssemblyName).pri;$(OutDir)*.xbf" />
+      <ResolvedFileToPublish Include="@(CompiledXaml)" RelativePath="%(CompiledXaml.Filename)%(CompiledXaml.Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -14,13 +14,8 @@ namespace Colonel;
 /// as PopupPanel and PopupView in Views.swift.
 internal sealed partial class PopupWindow : Window
 {
-    private const double PopupWidth = 300;
-    /// As many as EmojiSearch.Matches returns.
-    private const int MaxRows = 8;
-
     private readonly AppState state;
     private readonly nint hwnd;
-    private readonly List<PopupRow> rows = [];
     /// The popup being shown, or 0 when hidden.
     private int active;
     private (POINT Point, int LineHeight)? anchor;
@@ -28,19 +23,16 @@ internal sealed partial class PopupWindow : Window
     private Windows.Graphics.RectInt32? placed;
     /// What to show once the caret is found.
     private PopupContent? latest;
+    private PopupLook look = PopupLook.From(Prefs.Current);
+    /// The scale of the monitor the popup is on.
+    private double scale = 1;
 
     public PopupWindow(AppState state)
     {
         this.state = state;
         InitializeComponent();
-        for (var i = 0; i < MaxRows; i++)
-        {
-            var index = i;
-            var row = new PopupRow(() => state.Pick(index));
-            rows.Add(row);
-            Rows.Children.Add(row);
-        }
-        SystemBackdrop = new ActiveAcrylicBackdrop();
+        View.Picked += state.Pick;
+        SetLook(look);
         hwnd = WindowNative.GetWindowHandle(this);
 
         var presenter = OverlappedPresenter.Create();
@@ -59,8 +51,9 @@ internal sealed partial class PopupWindow : Window
         // doesn't wait for a window to be set up. Rows drawn here get the layout code going too.
         var primary = MonitorFromPoint(default, MONITOR_DEFAULTTOPRIMARY);
         GetDpiForMonitor(primary, 0, out var dpi, out _);
-        EmojiImages.SetScale(dpi / 96.0);
-        Render(new PopupContent("joy", [.. Enumerable.Repeat(new Emoji("joy", "😂"), MaxRows)], 0, false));
+        scale = dpi / 96.0;
+        EmojiImages.SetSize(look.EmojiBox, scale);
+        View.Render(new PopupContent("joy", [.. Enumerable.Repeat(new Emoji("joy", "😂"), look.Limit)], 0, false), look);
         Cloak(true);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(0, 0, 400, 400));
         SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -71,6 +64,18 @@ internal sealed partial class PopupWindow : Window
     {
         var value = on ? 1 : 0;
         DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref value, sizeof(int));
+    }
+
+    /// Changes the style at once; sizes apply from the next update.
+    public void SetLook(PopupLook next)
+    {
+        if (SystemBackdrop == null || next.Acrylic != look.Acrylic)
+        {
+            SystemBackdrop = next.Acrylic ? new ActiveAcrylicBackdrop() : null;
+            Solid.Visibility = next.Acrylic ? Visibility.Collapsed : Visibility.Visible;
+        }
+        look = next;
+        EmojiImages.SetSize(look.EmojiBox, scale);
     }
 
     public void Show(PopupContent content, int id, bool fresh)
@@ -89,7 +94,8 @@ internal sealed partial class PopupWindow : Window
                     anchor = found;
                     var monitor = MonitorFromPoint(found.Item1, MONITOR_DEFAULTTONEAREST);
                     GetDpiForMonitor(monitor, 0, out var dpi, out _);
-                    EmojiImages.SetScale(dpi / 96.0);
+                    scale = dpi / 96.0;
+                    EmojiImages.SetSize(look.EmojiBox, scale);
                     UpdateWhenDrawn();
                 });
             });
@@ -118,7 +124,7 @@ internal sealed partial class PopupWindow : Window
 
     private void Update()
     {
-        Render(latest!);
+        View.Render(latest!, look);
         Place();
     }
 
@@ -148,37 +154,27 @@ internal sealed partial class PopupWindow : Window
         var scale = dpi / 96.0;
         var work = info.rcWork;
         // The new rows' height, not the last key press's.
-        Root.Measure(new Windows.Foundation.Size(PopupWidth, double.PositiveInfinity));
-        int w = (int)Math.Ceiling(PopupWidth * scale), h = (int)Math.Ceiling(Root.DesiredSize.Height * scale), gap = (int)(6 * scale);
+        View.Measure(new Windows.Foundation.Size(look.Width, double.PositiveInfinity));
+        int w = (int)Math.Ceiling(look.Width * scale), h = (int)Math.Ceiling(View.DesiredSize.Height * scale), gap = (int)(6 * scale);
         var x = Math.Max(Math.Min(point.X - (int)(30 * scale), work.Right - w - 4), work.Left + 4);
         var y = point.Y + gap;
         if (y + h > work.Bottom) y = point.Y - line - gap - h;
         var rect = new Windows.Graphics.RectInt32(x, y, w, h);
-        if (placed == rect) return; // resizing the window costs a frame, so only when it changes
+        // Something occasionally takes the popup out of the topmost band, and it then opens behind the window
+        // being typed in. Seen twice in a row right after Colonel started, never since; the log says if it's back.
+        var onTop = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+        if (!onTop) Log.Write("popup had lost always-on-top");
+        if (placed == rect && onTop) return; // resizing the window costs a frame, so only when it changes
         // Through AppWindow, so XAML hears about the new size.
         AppWindow.MoveAndResize(rect);
         // Back above any window that went topmost since.
-        if (placed == null) SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (placed == null || !onTop) SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         if (placed == null) Cloak(false);
         placed = rect;
         state.SetPopupBounds(new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h });
         Log.Write($"popup at {x},{y} {w}x{h}, caret {point.X},{point.Y}");
     }
 
-    private void Render(PopupContent content)
-    {
-        var none = content.Matches.Length == 0;
-        Empty.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
-        EmptyTitle.Text = $"No emoji for “{content.Query}”";
-        Header.Visibility = content.AllRelated && !none ? Visibility.Visible : Visibility.Collapsed;
-        Header.Text = $"Related to “{content.Query}”";
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var used = i < content.Matches.Length;
-            if (used) rows[i].Set(content.Matches[i], content.Query, i == content.Selection);
-            rows[i].Visibility = used ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
 }
 
 /// Acrylic that always looks active, in the current light or dark theme. The popup never takes focus,

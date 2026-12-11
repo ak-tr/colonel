@@ -18,3 +18,7 @@ IWICImagingFactory
 IWICBitmap
 CLSID_WICImagingFactory
 GUID_WICPixelFormat32bppPBGRA
+IDWriteTextLayout
+IDWriteFontCollection
+IDWriteFontFamily
+IDWriteFont

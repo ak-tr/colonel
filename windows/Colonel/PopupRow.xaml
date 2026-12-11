@@ -29,7 +29,7 @@
             </VisualStateGroup>
         </VisualStateManager.VisualStateGroups>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="28" />
+            <ColumnDefinition x:Name="Box" Width="28" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -42,6 +42,6 @@
             Visibility="Collapsed" />
         <!-- A picture drawn by EmojiImages, not text: see there for why. -->
         <Image x:Name="Glyph" Width="28" Height="28" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text=":" Foreground="{ThemeResource TextFillColorTertiaryBrush}" /><Run x:Name="Before" /><Run x:Name="Hit" FontWeight="SemiBold" /><Run x:Name="After" /><Run Text=":" Foreground="{ThemeResource TextFillColorTertiaryBrush}" /></TextBlock>
+        <TextBlock x:Name="Label" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run Text=":" Foreground="{ThemeResource TextFillColorTertiaryBrush}" /><Run x:Name="Before" /><Run x:Name="Hit" FontWeight="SemiBold" /><Run x:Name="After" /><Run Text=":" Foreground="{ThemeResource TextFillColorTertiaryBrush}" /></TextBlock>
     </Grid>
 </UserControl>

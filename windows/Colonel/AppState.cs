@@ -9,17 +9,15 @@ namespace Colonel;
 /// thread pool, so everything below the lock is touched only while holding it.
 internal sealed class AppState
 {
-    private const int MinLetters = 2;
-    private static readonly HashSet<string> Skipped = ["slack.exe", "discord.exe", "githubdesktop.exe", "ms-teams.exe"];
 
     private readonly object gate = new();
     private readonly ShortcodeTracker tracker = new();
-    private readonly List<Emoji> emoji;
-    private readonly List<string> recent = [];
+    /// Every emoji, less those this Windows can't draw once that's known.
+    private List<Emoji> emoji;
     private readonly DispatcherQueue ui;
     private readonly PopupWindow popup;
-    /// The last app the user was typing in (never Colonel itself), by its exe name.
-    private string frontApp;
+    /// The last app the user was typing in (never Colonel itself or the taskbar).
+    private AppInfo? frontApp;
     // What the popup shows.
     private List<Emoji> matches = [];
     private int selection;
@@ -27,9 +25,10 @@ internal sealed class AppState
     private bool showing;
     private int session;
     private RECT popupBounds;
+    private PopupLook look = PopupLook.From(Prefs.Current);
 
-    /// For the status window: the app in front and whether Colonel is on in it.
-    public event Action<string, bool>? FrontAppChanged;
+    /// The app in front changed, or whether Colonel is on in it. On the UI thread.
+    public event Action? Changed;
 
     public AppState(DispatcherQueue ui)
     {
@@ -39,13 +38,39 @@ internal sealed class AppState
         emoji = EmojiSearch.Load(Path.Combine(data, "emoji.json"), Languages(data).Select(l => l.Path))
             .Where(e => !EmojiSearch.IsFlag(e.Char)).ToList();
         popup = new PopupWindow(this);
-        EmojiImages.DrawAll(emoji.Select(e => e.Char));
-        frontApp = ExeName(GetForegroundWindow(), out _);
+        Task.Run(() =>
+        {
+            var drawable = EmojiSupport.Filter(emoji);
+            lock (gate) emoji = drawable;
+            EmojiImages.DrawAll(drawable.Select(e => e.Char));
+        });
+        frontApp = Apps.OfWindow(GetForegroundWindow());
+        Prefs.Changed += settings =>
+        {
+            if (!settings.Enabled) lock (gate) DismissLocked();
+            ui.TryEnqueue(() =>
+            {
+                popup.SetLook(PopupLook.From(settings));
+                Changed?.Invoke();
+            });
+        };
         _ = new KeyWatcher(this); // its thread keeps it alive
     }
 
-    public bool ActiveInFrontApp => !Skipped.Contains(frontApp);
-    public string FrontApp => frontApp;
+    public bool ActiveInFrontApp => Prefs.Current is { Enabled: true } s && !s.Skipped.Contains(frontApp?.Exe ?? "");
+    public AppInfo? FrontApp => frontApp;
+
+    public void SetSkipped(string exe, bool skip) =>
+        Prefs.Update(s => s with { Skipped = [.. s.Skipped.Where(e => e != exe), .. skip ? [exe] : Array.Empty<string>()] });
+
+    /// What already uses a shortcode, if anything: an emoji or your own text.
+    public string? Owner(string name)
+    {
+        lock (gate)
+        {
+            return emoji.FirstOrDefault(e => e.Alias == name)?.Char ?? Prefs.Current.Custom.GetValueOrDefault(name);
+        }
+    }
 
     /// The bundled language files for the languages in Settings › Time & language › Language & region.
     public static List<(string Code, string Path)> Languages(string data)
@@ -71,7 +96,7 @@ internal sealed class AppState
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var t = new ShortcodeTracker();
         foreach (var c in ":joy") t.Type(c.ToString());
-        _ = EmojiSearch.Matches(t.Query!, emoji, recent);
+        _ = EmojiSearch.Matches(t.Query!, emoji, Prefs.Current.Recent);
         _ = EmojiSearch.Fold("joy");
         _ = KeyWatcher.Characters('A', 0x1E, false);
         _ = StringInfo.GetTextElementEnumerator("a").MoveNext();
@@ -107,12 +132,19 @@ internal sealed class AppState
             if (showing)
             {
                 var count = matches.Count;
+                var grid = look.Grid;
                 switch (vk)
                 {
                     case VK_UP when count > 0:
-                        Move(-1);
+                        Move(grid ? -PopupLook.Columns : -1);
                         return true;
                     case VK_DOWN when count > 0:
+                        Move(grid ? PopupLook.Columns : 1);
+                        return true;
+                    case VK_LEFT when count > 0 && grid:
+                        Move(-1);
+                        return true;
+                    case VK_RIGHT when count > 0 && grid:
                         Move(1);
                         return true;
                     case VK_RETURN or VK_TAB when count > 0:
@@ -155,7 +187,7 @@ internal sealed class AppState
                 Task.Run(CheckPassword);
             }
             UpdateLocked();
-            if (wasTracking || tracker.Query != null) Log.Write($"query {tracker.Query ?? "(none)"}, showing {showing}, in {frontApp}");
+            if (wasTracking || tracker.Query != null) Log.Write($"query {tracker.Query ?? "(none)"}, showing {showing}, in {frontApp?.Exe}");
             return false;
         }
     }
@@ -172,16 +204,14 @@ internal sealed class AppState
 
     public void ForegroundChanged(nint window)
     {
-        var app = ExeName(window, out var pid);
-        Log.Write($"foreground: {app}");
-        bool active;
+        var app = Apps.OfWindow(window);
+        Log.Write($"foreground: {app?.Exe ?? "(taskbar or Colonel)"}");
         lock (gate)
         {
-            if (pid != Environment.ProcessId) frontApp = app;
+            if (app != null) frontApp = app;
             DismissLocked();
-            active = ActiveInFrontApp;
         }
-        ui.TryEnqueue(() => FrontAppChanged?.Invoke(frontApp, active));
+        ui.TryEnqueue(() => Changed?.Invoke());
     }
 
     // MARK: From the popup
@@ -210,22 +240,28 @@ internal sealed class AppState
         }
     }
 
+    /// A list wraps around; a grid stops at its edges.
     private void Move(int by)
     {
-        selection = (selection + by + matches.Count) % matches.Count;
+        selection = look.Grid ? Math.Clamp(selection + by, 0, matches.Count - 1) : (selection + by + matches.Count) % matches.Count;
         Push(fresh: false);
     }
 
     private void UpdateLocked()
     {
-        if (tracker.Query is not { } q || EmojiSearch.Length(q) < MinLetters)
+        var settings = Prefs.Current;
+        if (tracker.Query is not { } q || EmojiSearch.Length(q) < settings.MinLetters)
         {
             HideLocked();
             return;
         }
         if (query != q) selection = 0;
         query = q;
-        matches = EmojiSearch.Matches(q, emoji, recent);
+        look = PopupLook.From(settings);
+        // Your own shortcodes go first, so they win ties.
+        var mine = settings.Custom.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new Emoji(c.Key, c.Value));
+        matches = EmojiSearch.Matches(q, [.. mine, .. emoji], settings.Recent, settings.Related, look.Limit)
+            .Select(e => e.Toned(settings.SkinTone)).ToList();
         var fresh = !showing;
         if (fresh) session++;
         showing = true;
@@ -265,12 +301,10 @@ internal sealed class AppState
         var chosen = matches[index];
         tracker.Reset(); // emoji can follow emoji: ":joy::joy:"
         HideLocked();
-        recent.Remove(chosen.Alias);
-        recent.Insert(0, chosen.Alias);
-        if (recent.Count > 30) recent.RemoveAt(30);
         // After the hook returns, so the swallowed key is fully gone first.
         Task.Run(() =>
         {
+            Prefs.NoteUsed(chosen.Alias);
             // Typing over the selected ":query" is the fewest keys, so the swap shows as one change.
             // Apps that won't select it get deletes.
             var selected = TextAccess.ReplaceBeforeCaret(":" + q, () => Typing.Replace(0, chosen.Char, waitForScreen: false));
@@ -278,24 +312,4 @@ internal sealed class AppState
             Log.Write($"inserted :{chosen.Alias}: by {(selected ? "selecting" : "deleting")}");
         });
     }
-
-    private static string ExeName(nint window, out uint pid)
-    {
-        GetWindowThreadProcessId(window, out pid);
-        var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
-        if (process == 0) return "";
-        try
-        {
-            var name = new char[1024];
-            var size = name.Length;
-            return QueryFullProcessImageNameW(process, 0, name, ref size)
-                ? Path.GetFileName(new string(name, 0, size)).ToLowerInvariant() : "";
-        }
-        finally
-        {
-            CloseHandle(process);
-        }
-    }
 }
-
-internal sealed record PopupContent(string Query, Emoji[] Matches, int Selection, bool AllRelated);

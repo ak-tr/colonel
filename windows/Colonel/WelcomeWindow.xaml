@@ -1,0 +1,45 @@
+<Window
+    x:Class="Colonel.WelcomeWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Colonel">
+
+    <!-- The first-run window, as WelcomeView in Views.swift. Windows needs no permission, so it shows
+         where Colonel lives instead. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="TitleBar" Height="48" />
+
+        <StackPanel Grid.Row="1" Padding="40,0,40,0" Spacing="20">
+            <StackPanel Spacing="10" HorizontalAlignment="Center">
+                <Image x:Name="Icon" Width="96" Height="96" />
+                <TextBlock Text="Welcome to Colonel" Style="{StaticResource TitleTextBlockStyle}" HorizontalAlignment="Center" />
+                <TextBlock
+                    Text="Type a colon and a few letters in any app, like :joy, to pick an emoji."
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <local:Card Glyph="&#xE75B;" Header="Colonel is in the taskbar"
+                            Description="Find its icon under ^ by the clock. Drag it onto the taskbar to keep it in view. Its menu turns Colonel off in an app, or opens Settings." />
+                <local:Card Glyph="&#xE7E8;" Header="Open at login" Description="Start Colonel when you sign in to Windows.">
+                    <local:OnOff x:Name="OpenAtLogin" Toggled="OnOpenAtLogin" />
+                </local:Card>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                <FontIcon Glyph="&#xE72E;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="Colonel doesn't save what you type or connect to the internet."
+                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </StackPanel>
+
+        <Grid Grid.Row="2" Padding="24" Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <Button x:Name="Done" Content="Get started" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" MinWidth="120" Click="OnDone" />
+        </Grid>
+    </Grid>
+</Window>

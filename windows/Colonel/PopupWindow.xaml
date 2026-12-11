@@ -1,31 +1,12 @@
 <Window
     x:Class="Colonel.PopupWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Colonel">
 
-    <!-- Windows 11's own list styling: a subtle fill and an accent pill on the selected row (see PopupRow). -->
-    <Grid x:Name="Root" Padding="0,3,0,3">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <TextBlock
-            x:Name="Header"
-            Margin="16,6,16,2"
-            Style="{StaticResource CaptionTextBlockStyle}"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Visibility="Collapsed" />
-
-        <StackPanel x:Name="Empty" Grid.Row="1" Margin="16,8,16,10" Spacing="2" Visibility="Collapsed">
-            <TextBlock x:Name="EmptyTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <TextBlock
-                Text="Keep typing, or press Esc"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
-
-        <!-- Filled in code with a fixed set of rows. -->
-        <StackPanel x:Name="Rows" Grid.Row="1" />
+    <Grid>
+        <!-- The Solid style's background. The Acrylic style is the window's backdrop instead. -->
+        <Border x:Name="Solid" Background="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}" Visibility="Collapsed" />
+        <local:PopupView x:Name="View" VerticalAlignment="Top" />
     </Grid>
 </Window>

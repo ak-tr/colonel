@@ -16,14 +16,14 @@ namespace Colonel;
 /// emoji once, off the UI thread, and the popup only shows pictures.
 internal static class EmojiImages
 {
-    /// The emoji's box and font size, in the popup's units (1/96 inch).
-    public const double Box = 28, FontSize = 20;
+    /// The emoji's font size, for the box its picture fills.
+    private const double FontRatio = 20.0 / 28;
     private const string CacheFormat = "Colonel emoji pictures 1";
 
     private static readonly ConcurrentDictionary<string, byte[]> drawn = new();
     private static readonly BlockingCollection<(string[] Emoji, Action Done)> urgent = [];
     /// The pictures' width in pixels, for the display's scale.
-    private static volatile int pixels = (int)Box;
+    private static volatile int pixels = 28;
     /// Every emoji Colonel can suggest, drawn whenever there's nothing more urgent.
     private static volatile string[] everyEmoji = [];
 
@@ -32,10 +32,11 @@ internal static class EmojiImages
         new Thread(Run) { IsBackground = true, Name = "Colonel emoji", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
-    /// The display's scale, so the pictures are drawn pixel for pixel. Changing it starts over.
-    public static void SetScale(double scale)
+    /// The box the pictures fill, in the popup's units (1/96 inch), and the display's scale, so they're
+    /// drawn pixel for pixel. Changing either starts over, from the pictures on disk for that size.
+    public static void SetSize(double box, double scale)
     {
-        var value = (int)Math.Round(Box * scale);
+        var value = (int)Math.Round(box * scale);
         if (value == pixels) return;
         pixels = value;
         urgent.Add(([], () => { })); // wake the drawing thread
@@ -194,7 +195,7 @@ internal static class EmojiImages
             {
                 dwrite.CreateTextFormat("Segoe UI Emoji", null, DWRITE_FONT_WEIGHT.DWRITE_FONT_WEIGHT_NORMAL,
                     DWRITE_FONT_STYLE.DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH.DWRITE_FONT_STRETCH_NORMAL,
-                    (float)(FontSize * size / Box), "en-us", out format);
+                    (float)(FontRatio * size), "en-us", out format);
                 format.SetTextAlignment(DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
                 format.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT.DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
                 format.SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -215,19 +216,29 @@ internal static class EmojiImages
                 target.CreateSolidColorBrush(&black, null, out brush);
                 this.size = size;
             }
+            // Your own shortcodes can be any text, such as ¯\_(ツ)_/¯: shrunk to fit.
+            var layout = Layout(emoji, size);
             target.BeginDraw();
             var clear = default(D2D1_COLOR_F);
             target.Clear(&clear);
-            var rect = new D2D_RECT_F { right = size, bottom = size };
-            fixed (char* text = emoji)
-            {
-                target.DrawText(text, (uint)emoji.Length, format, &rect, brush,
-                    D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, DWRITE_MEASURING_MODE.DWRITE_MEASURING_MODE_NATURAL);
-            }
+            target.DrawTextLayout(default, layout, brush, D2D1_DRAW_TEXT_OPTIONS.D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
             target.EndDraw().ThrowOnFailure();
             var bytes = new byte[size * size * 4];
             bitmap.CopyPixels(null, (uint)size * 4, (uint)bytes.Length, bytes);
             return bytes;
+        }
+
+        /// The text centred in the square, in a font small enough for it to fit.
+        private IDWriteTextLayout Layout(string text, int size)
+        {
+            dwrite.CreateTextLayout(text, (uint)text.Length, format, size, size, out var layout);
+            layout.GetMetrics(out var metrics);
+            if (metrics.widthIncludingTrailingWhitespace > size)
+            {
+                var range = new DWRITE_TEXT_RANGE { startPosition = 0, length = (uint)text.Length };
+                layout.SetFontSize((float)(FontRatio * size * size / metrics.widthIncludingTrailingWhitespace), range);
+            }
+            return layout;
         }
     }
 }
