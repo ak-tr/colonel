@@ -155,10 +155,19 @@ struct SaveGenmojiView: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 nameField
-                Label(problem ?? " ", systemImage: "exclamationmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .opacity(problem == nil ? 0 : 1)
+                if let problem {
+                    Label {
+                        Text(problem).foregroundStyle(.primary)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    }
+                    .font(.callout)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+                    .background(Color.red.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.red.opacity(0.45)))
+                }
                 Button("Save", action: save)
                     .buttonStyle(WideButtonStyle())
                     .keyboardShortcut(.defaultAction)
@@ -190,8 +199,10 @@ struct SaveGenmojiView: View {
         HStack(spacing: 1) {
             Text(":")
             // As wide as the name (or the prompt), so the closing colon sits right after it.
-            Text(name.isEmpty ? "name" : name).hidden().overlay(
-                TextField("Shortcode", text: $name, prompt: Text("name").foregroundStyle(.secondary))
+            Text(name.isEmpty ? "name" : name).hidden().overlay(alignment: .leading) {
+                if name.isEmpty { Text("name").foregroundStyle(.tertiary) }
+            }.overlay(
+                TextField("Shortcode", text: $name, prompt: Text(""))
                     .textFieldStyle(.plain)
                     .foregroundStyle(.primary)
                     .frame(width: nil)
@@ -253,17 +264,23 @@ struct SaveGenmojiView: View {
 
 /// A full-width accent button. The system's prominent style loses its label in a popover that isn't key.
 private struct WideButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View { WideButton(configuration: configuration) }
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+    // A ButtonStyle's own environment doesn't follow .disabled; a view inside it does.
+    private struct WideButton: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            configuration.label
             .font(.body.weight(.medium))
-            .foregroundStyle(enabled ? Color.white : Color.secondary)
+            .foregroundStyle(enabled ? AnyShapeStyle(Color.white) : AnyShapeStyle(.tertiary))
             .frame(maxWidth: .infinity, minHeight: 30)
-            .background(enabled ? Color(nsColor: .controlAccentColor) : Color.secondary.opacity(0.15),
+            .background(enabled ? Color(nsColor: .controlAccentColor) : Color.secondary.opacity(0.1),
                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())
+        }
     }
 }
 
