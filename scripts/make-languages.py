@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes Resources/languages/<code>.json, rows of [emoji, short name, word…] from Unicode CLDR.
+"""Writes shared/data/languages/<code>.json, rows of [emoji, short name, word…] from Unicode CLDR.
 
 Only languages typed without an input method (Latin, Cyrillic, Greek, Hebrew and Arabic scripts),
 because Colonel sees keys, not text an input method composes. Run again for a newer CLDR.
@@ -9,13 +9,13 @@ import json, os, re, subprocess
 CLDR = "49.0.0"
 LANGUAGES = "ar bg ca cs da de el es fi fr he hr hu id it kk ms nl no pl pt ro ru sk sl sv tr uk vi".split()
 BASE = f"https://raw.githubusercontent.com/unicode-org/cldr-json/{CLDR}/cldr-json"
-ROOT = os.path.join(os.path.dirname(__file__), "..")
+DATA = os.path.join(os.path.dirname(__file__), "..", "shared", "data")
 TONES = re.compile("[\U0001F3FB-\U0001F3FF]")
 
 def plain(e): return e.replace("️", "")
 
-emoji = {plain(row[1]) for row in json.load(open(os.path.join(ROOT, "Resources/emoji.json")))}
-os.makedirs(os.path.join(ROOT, "Resources/languages"), exist_ok=True)
+emoji = {plain(row[1]) for row in json.load(open(os.path.join(DATA, "emoji.json")))}
+os.makedirs(os.path.join(DATA, "languages"), exist_ok=True)
 
 for lang in LANGUAGES:
     rows = {}
@@ -31,6 +31,6 @@ for lang in LANGUAGES:
                 for w in re.split(r"[^\w]+", phrase.lower()):
                     if len(w) >= 3 and not w.isdigit() and w not in row[2:]:
                         row.append(w)
-    path = os.path.join(ROOT, f"Resources/languages/{lang}.json")
+    path = os.path.join(DATA, "languages", f"{lang}.json")
     json.dump(list(rows.values()), open(path, "w"), ensure_ascii=False, separators=(",", ":"))
     print(lang, len(rows), os.path.getsize(path))

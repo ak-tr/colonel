@@ -4,7 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION=$(cat VERSION)
+VERSION=$(cat ../VERSION)
+DATA=../shared/data # the emoji and words, shared with the Windows app
 APP=$(mktemp -d)/Colonel.app # signed outside the repo, where iCloud Drive can't add Finder info
 ARCHS=(--arch arm64 --arch x86_64)
 
@@ -13,8 +14,8 @@ BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)/Colonel"
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Colonel"
-cp -R Resources/emoji.json Resources/AppIcon.icns Resources/MenuBarIcon.pdf Resources/gemoji-LICENSE Resources/emojilib-LICENSE \
-  Resources/unicode-LICENSE Resources/languages "$APP/Contents/Resources/"
+cp -R Resources/AppIcon.icns Resources/MenuBarIcon.pdf "$DATA/emoji.json" "$DATA/gemoji-LICENSE" "$DATA/emojilib-LICENSE" \
+  "$DATA/unicode-LICENSE" "$DATA/languages" "$APP/Contents/Resources/"
 sed "s/__VERSION__/$VERSION/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 xattr -cr "$APP" # codesign refuses Finder info and other extended attributes
 

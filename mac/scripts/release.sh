@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION=$(cat VERSION)
+VERSION=$(cat ../VERSION)
 DMG=dist/Colonel-$VERSION.dmg
 
 scripts/build.sh

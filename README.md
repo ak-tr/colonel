@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/ak-tr/colonel" alt="MIT licence"></a>
 </p>
 
-<p align="center"><img src="docs/hero.png" width="600" alt="Replying &quot;At ease, soldier :salu&quot; to &quot;What are my orders, Colonel Akif?&quot; opens a popup with the saluting face emoji selected"></p>
+<p align="center"><img src="docs/mac/hero.png" width="600" alt="Replying &quot;At ease, soldier :salu&quot; to &quot;What are my orders, Colonel Akif?&quot; opens a popup with the saluting face emoji selected"></p>
 
 Type a colon and a few letters, like `:joy`, in almost any app. A popup shows matching emoji at your cursor. Pick one with the arrow keys and press Return or Tab, or press Esc to close it.
 
@@ -28,7 +28,7 @@ Requires macOS 14 Sonoma or later, on Apple silicon or Intel.
 
 If macOS says it can't check the app for malicious software, that release wasn't notarized. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Colonel.
 
-<p align="center"><img src="docs/welcome.png" width="420" alt="Welcome window asking for Accessibility"></p>
+<p align="center"><img src="docs/mac/welcome.png" width="420" alt="Welcome window asking for Accessibility"></p>
 
 ## Features
 
@@ -38,13 +38,13 @@ Features marked *macOS only* rely on something only Apple's platforms have.
 
 Turn on **Include related emoji** in Settings to search by everyday words as well as shortcodes. `:wow` finds 🤩 and 😮.
 
-<p align="center"><img src="docs/related.png" width="440" alt="Typing :wow shows star-struck and open-mouth faces under the heading Related to wow"></p>
+<p align="center"><img src="docs/mac/related.png" width="440" alt="Typing :wow shows star-struck and open-mouth faces under the heading Related to wow"></p>
 
 ### Other languages
 
 Related emoji also searches in the other languages set on your Mac, so `:fuego` finds 🔥 and `:katze` finds 🐈. Languages typed with an input method, like Japanese or Chinese, aren't supported.
 
-<p align="center"><img src="docs/languages.png" width="440" alt="Typing :fuego after a Spanish sentence shows the fire emoji first"></p>
+<p align="center"><img src="docs/mac/languages.png" width="440" alt="Typing :fuego after a Spanish sentence shows the fire emoji first"></p>
 
 ### Typos
 
@@ -68,7 +68,7 @@ Add shortcodes for any text in **Settings › Shortcodes**, like `:shrug` for ¯
 
 | Save it | Use it |
 | :---: | :---: |
-| <img src="docs/genmoji-save.png" width="360" alt="Popover with a cat Genmoji, its description and the shortcode :inky:"> | <img src="docs/genmoji-use.png" width="440" alt="Typing :in shows the saved cat Genmoji first, above innocent and other emoji"> |
+| <img src="docs/mac/genmoji-save.png" width="360" alt="Popover with a cat Genmoji, its description and the shortcode :inky:"> | <img src="docs/mac/genmoji-use.png" width="440" alt="Typing :in shows the saved cat Genmoji first, above innocent and other emoji"> |
 
 Colonel pastes a Genmoji, so it replaces what's on your clipboard. Messages, Notes and Mail get the Genmoji, and apps that only take pictures get an image.
 
@@ -78,7 +78,7 @@ Choose the popup's style, size, layout and highlight colour in **Settings › Ap
 
 | Liquid Glass | Grid | Solid, small |
 | :---: | :---: | :---: |
-| <img src="docs/look-liquid-glass.png" width="260" alt="The popup as a glass list over a colourful background"> | <img src="docs/look-grid.png" width="260" alt="The popup as a grid of hearts with a purple highlight"> | <img src="docs/look-solid.png" width="260" alt="A small solid popup with an orange highlight"> |
+| <img src="docs/mac/look-liquid-glass.png" width="260" alt="The popup as a glass list over a colourful background"> | <img src="docs/mac/look-grid.png" width="260" alt="The popup as a grid of hearts with a purple highlight"> | <img src="docs/mac/look-solid.png" width="260" alt="A small solid popup with an orange highlight"> |
 
 ### Skipped apps
 
@@ -98,7 +98,7 @@ The menu-bar icon dims when Colonel is off in the current app.
 
 | In Messages | In Slack, which is skipped | Before you allow access |
 | :---: | :---: | :---: |
-| <img src="docs/menu-messages.png" width="260" alt="Menu with Enabled checked and Disable in Messages highlighted"> | <img src="docs/menu-skipped.png" width="260" alt="Menu with Disable in Slack checked, noting Slack has its own shortcodes"> | <img src="docs/menu-permissions.png" width="260" alt="Menu saying Colonel can't see typing yet, with Allow Access highlighted"> |
+| <img src="docs/mac/menu-messages.png" width="260" alt="Menu with Enabled checked and Disable in Messages highlighted"> | <img src="docs/mac/menu-skipped.png" width="260" alt="Menu with Disable in Slack checked, noting Slack has its own shortcodes"> | <img src="docs/mac/menu-permissions.png" width="260" alt="Menu saying Colonel can't see typing yet, with Allow Access highlighted"> |
 
 Settings also has **Show suggestions after** 1 to 4 letters (at 1, `:P` and `:D` open the popup) and **Open at login**.
 
@@ -112,7 +112,7 @@ To build Colonel yourself or make a release, see [DEVELOPMENT.md](DEVELOPMENT.md
 - Related words: [emojilib](https://github.com/muan/emojilib) by Mu-An Chiou (MIT)
 - Other languages: [Unicode CLDR](https://cldr.unicode.org) (Unicode License v3)
 
-Their licences are in `Resources`.
+Their licences are in `shared/data`.
 
 ## Licence
 

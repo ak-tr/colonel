@@ -100,9 +100,10 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertTrue(EmojiSearch.matches(for: "thu", in: [Emoji(alias: "tha", char: "x")]).isEmpty) // too short to guess
     }
 
+    /// shared/data, which the Windows app uses too.
     private let resources = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Resources")
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("shared/data")
 
     func testOtherLanguages() {
         let all = EmojiSearch.load(resources.appendingPathComponent("emoji.json"),
