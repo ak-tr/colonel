@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Genmoji saved from the clipboard: one HEIC file each, named after its shortcode. The image data
 /// alone rebuilds the Genmoji, its identity and description included. Genmoji need macOS 15.
@@ -39,17 +40,24 @@ enum GenmojiStore {
         return image
     }
 
-    /// The first Genmoji in what's on the clipboard, as copied from Messages.
-    @available(macOS 15, *)
-    static func onClipboard() -> NSAdaptiveImageGlyph? {
-        guard let text = NSPasteboard.general.readObjects(forClasses: [NSAttributedString.self])?.first as? NSAttributedString
-        else { return nil }
+    /// The first Genmoji in rich text (RTFD), as Messages copies it: its image data and description.
+    static func genmoji(inRTFD data: Data) -> (data: Data, description: String)? {
+        guard #available(macOS 15, *),
+              let text = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtfd],
+                                                 documentAttributes: nil) else { return nil }
         var found: NSAdaptiveImageGlyph?
         text.enumerateAttribute(.adaptiveImageGlyph, in: NSRange(location: 0, length: text.length)) { value, _, stop in
             found = value as? NSAdaptiveImageGlyph
             if found != nil { stop.pointee = true }
         }
-        return found
+        return found.map { ($0.imageContent, $0.contentDescription) }
+    }
+
+    /// The copied Genmoji, if Colonel may read the clipboard without macOS asking. Since macOS 15.4
+    /// that takes Always Allow in Privacy & Security; otherwise the Genmoji has to be pasted in.
+    static func readClipboardIfAllowed() -> (data: Data, description: String)? {
+        if #available(macOS 15.4, *), NSPasteboard.general.accessBehavior != .alwaysAllow { return nil }
+        return NSPasteboard.general.data(forType: .rtfd).flatMap(genmoji(inRTFD:))
     }
 
     /// Puts a saved Genmoji on the clipboard: as a Genmoji for apps that take them (Messages, Notes,
@@ -79,10 +87,9 @@ enum SaveGenmojiWindow {
         let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "Save Genmoji"
         w.isReleasedWhenClosed = false
-        var glyph: (data: Data, description: String)?
-        if #available(macOS 15, *), let g = GenmojiStore.onClipboard() { glyph = (g.imageContent, g.contentDescription) }
         w.contentViewController = NSHostingController(
-            rootView: SaveGenmojiView(glyph: glyph, close: { [weak w] in w?.close() }).environmentObject(state)
+            rootView: SaveGenmojiView(glyph: GenmojiStore.readClipboardIfAllowed(), close: { [weak w] in w?.close() })
+                .environmentObject(state)
         )
         w.center()
         window = w
@@ -94,10 +101,11 @@ enum SaveGenmojiWindow {
 
 struct SaveGenmojiView: View {
     @EnvironmentObject var state: AppState
-    let glyph: (data: Data, description: String)?
+    @State var glyph: (data: Data, description: String)?
     let close: () -> Void
     @State private var name = ""
     @State private var failed = false
+    @State private var notGenmoji = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -135,21 +143,35 @@ struct SaveGenmojiView: View {
                         .disabled(name.isEmpty || problem != nil)
                 }
             } else {
+                // macOS lets an app read the clipboard without asking only when you paste into it.
                 Image(systemName: "doc.on.clipboard")
                     .font(.system(size: 40))
                     .foregroundStyle(.secondary)
-                Text("Copy a Genmoji in Messages first.")
+                Text(notGenmoji ? "That isn’t a Genmoji. Copy one in Messages first." : "Paste the Genmoji you copied.")
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
-                    Button("OK", action: close)
-                        .keyboardShortcut(.defaultAction)
+                    Button("Cancel", action: close)
+                        .keyboardShortcut(.cancelAction)
+                    PasteButton(supportedContentTypes: [.flatRTFD], payloadAction: paste)
                 }
             }
         }
         .padding(24)
         .frame(width: 340)
+        .onPasteCommand(of: [.flatRTFD], perform: paste)
+    }
+
+    private func paste(_ providers: [NSItemProvider]) {
+        guard let provider = providers.first else { return }
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.flatRTFD.identifier) { data, _ in
+            let found = data.flatMap(GenmojiStore.genmoji(inRTFD:))
+            DispatchQueue.main.async {
+                glyph = found
+                notGenmoji = found == nil
+            }
+        }
     }
 
     private var problem: String? {
