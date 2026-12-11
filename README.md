@@ -78,7 +78,7 @@ Choose the popup's style, size, layout and highlight colour in **Settings › Ap
 
 | Liquid Glass | Grid | Solid, small |
 | :---: | :---: | :---: |
-| <img src="docs/look-glass.png" width="260" alt="The popup as a glass list"> | <img src="docs/look-grid.png" width="260" alt="The popup as a grid of hearts with a purple highlight"> | <img src="docs/look-solid.png" width="260" alt="A small solid popup with an orange highlight"> |
+| <img src="docs/look-glass.png" width="260" alt="The popup as a glass list over a colourful background"> | <img src="docs/look-grid.png" width="260" alt="The popup as a grid of hearts with a purple highlight"> | <img src="docs/look-solid.png" width="260" alt="A small solid popup with an orange highlight"> |
 
 ### Skipped apps
 
