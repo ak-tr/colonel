@@ -159,9 +159,8 @@ struct SaveGenmojiView: View {
                     .font(.caption)
                     .foregroundStyle(.red)
                     .opacity(problem == nil ? 0 : 1)
-                Button(action: save) { Text("Save").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                Button("Save", action: save)
+                    .buttonStyle(WideButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .disabled(name.isEmpty || problem != nil)
             } else {
@@ -215,7 +214,7 @@ struct SaveGenmojiView: View {
         .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(problem != nil ? Color.red : nameFocused ? Color.accentColor : Color.secondary.opacity(0.3),
+                .strokeBorder(problem != nil ? Color.red : nameFocused ? Color(nsColor: .controlAccentColor) : Color.secondary.opacity(0.3),
                               lineWidth: nameFocused || problem != nil ? 1.5 : 1)
         )
         .contentShape(Rectangle())
@@ -249,6 +248,22 @@ struct SaveGenmojiView: View {
         } catch {
             failed = true
         }
+    }
+}
+
+/// A full-width accent button. The system's prominent style loses its label in a popover that isn't key.
+private struct WideButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.medium))
+            .foregroundStyle(enabled ? Color.white : Color.secondary)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .background(enabled ? Color(nsColor: .controlAccentColor) : Color.secondary.opacity(0.15),
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(Rectangle())
     }
 }
 
