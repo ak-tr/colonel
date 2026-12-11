@@ -73,13 +73,11 @@ final class AppState: ObservableObject {
             if let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app != .current {
                 self.frontApp = app
             }
-        }
-        // Permissions change without notice, so check once a second.
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.refreshPermissions()
-            self?.checkClipboard()
+            // Accessibility is turned off in System Settings, so switching back from it is when to notice.
+            self.refreshPermissions()
         }
         refreshPermissions()
+        checkClipboard()
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
     }
 
@@ -91,6 +89,7 @@ final class AppState: ObservableObject {
 
     /// Looks only at the clipboard's types, which macOS doesn't count as reading it. A Genmoji copied
     /// on its own is rich text with no plain text or image (Colonel's own pastes add an image).
+    /// Runs on every click, which includes the one that opens Colonel's menu, so the menu is never stale.
     private func checkClipboard() {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != clipboardCount else { return }
@@ -126,6 +125,13 @@ final class AppState: ObservableObject {
         }
         let isReady = tap != nil
         if isReady != ready { ready = isReady }
+        // macOS doesn't say when Accessibility is granted, so check every second until it is.
+        if isReady {
+            timer?.invalidate()
+            timer = nil
+        } else if timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refreshPermissions() }
+        }
     }
 
     func requestAccessibility() {
@@ -176,6 +182,7 @@ final class AppState: ObservableObject {
         case .keyDown:
             break
         default: // a click
+            checkClipboard()
             if !(panel.isVisible && panel.frame.contains(NSEvent.mouseLocation)) { dismiss() }
             return pass
         }
