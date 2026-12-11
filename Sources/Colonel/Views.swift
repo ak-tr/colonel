@@ -75,8 +75,8 @@ struct MenuView: View {
                 set: { state.setSkipped(id, $0) }
             ))
         }
-        if #available(macOS 15, *) {
-            Button("Save Genmoji from Clipboard…") { SaveGenmojiWindow.show(state) }
+        if #available(macOS 15, *), state.genmojiOnClipboard {
+            Button("Save Copied Genmoji…") { SaveGenmojiWindow.show(state) }
         }
         Divider()
         Button("Settings…") {

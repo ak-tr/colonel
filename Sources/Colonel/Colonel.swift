@@ -41,6 +41,9 @@ final class AppState: ObservableObject {
     }
     /// Genmoji saved from Messages, from the menu's Save Genmoji item.
     @Published private(set) var genmoji = GenmojiStore.load()
+    /// Whether the clipboard looks like a copied Genmoji, for the menu's Save Genmoji item.
+    @Published private(set) var genmojiOnClipboard = false
+    private var clipboardCount = -1
     /// The last app the user was typing in (never Colonel itself).
     @Published private(set) var frontApp: NSRunningApplication?
     @Published private(set) var accessibilityAllowed = false
@@ -72,7 +75,10 @@ final class AppState: ObservableObject {
             }
         }
         // Permissions change without notice, so check once a second.
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.refreshPermissions() }
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.refreshPermissions()
+            self?.checkClipboard()
+        }
         refreshPermissions()
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.25)
     }
@@ -82,6 +88,17 @@ final class AppState: ObservableObject {
     }
 
     func reloadGenmoji() { genmoji = GenmojiStore.load() }
+
+    /// Looks only at the clipboard's types, which macOS doesn't count as reading it. A Genmoji copied
+    /// on its own is rich text with no plain text or image (Colonel's own pastes add an image).
+    private func checkClipboard() {
+        let pasteboard = NSPasteboard.general
+        guard pasteboard.changeCount != clipboardCount else { return }
+        clipboardCount = pasteboard.changeCount
+        let types = Set(pasteboard.types ?? [])
+        let found = types.contains(.rtfd) && types.isDisjoint(with: [.string, .png, .tiff])
+        if found != genmojiOnClipboard { genmojiOnClipboard = found }
+    }
 
     /// What already uses a shortcode, if anything: an emoji, your own text, or a Genmoji.
     func owner(of name: String) -> String? {
