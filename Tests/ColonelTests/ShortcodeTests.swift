@@ -131,4 +131,17 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertGreaterThan(toned.count, 250)
         XCTAssertTrue(toned.allSatisfy { $0.toned(3).char.count == 1 })
     }
+
+    /// Only a picture that rebuilds a Genmoji counts; plain text and ordinary pictures don't.
+    func testClipboardRTFDWithoutGenmoji() throws {
+        let plain = NSAttributedString(string: "hi")
+        XCTAssertNil(GenmojiStore.genmoji(inRTFD: plain.rtfd(from: NSRange(location: 0, length: 2), documentAttributes: [:])!))
+        let png = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            .representation(using: .png, properties: [:])!
+        let file = FileWrapper(regularFileWithContents: png)
+        file.preferredFilename = "dot.png"
+        let picture = NSAttributedString(attachment: NSTextAttachment(fileWrapper: file))
+        XCTAssertNil(GenmojiStore.genmoji(inRTFD: picture.rtfd(from: NSRange(location: 0, length: 1), documentAttributes: [:])!))
+    }
 }

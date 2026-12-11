@@ -41,13 +41,20 @@ enum GenmojiStore {
     }
 
     /// The first Genmoji in rich text (RTFD), as Messages copies it: its image data and description.
+    /// Inside the app bundle AppKit reads it back as a plain picture attachment, so that counts too
+    /// when its image rebuilds a Genmoji (one with a description).
     static func genmoji(inRTFD data: Data) -> (data: Data, description: String)? {
         guard #available(macOS 15, *),
               let text = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtfd],
                                                  documentAttributes: nil) else { return nil }
         var found: NSAdaptiveImageGlyph?
-        text.enumerateAttribute(.adaptiveImageGlyph, in: NSRange(location: 0, length: text.length)) { value, _, stop in
-            found = value as? NSAdaptiveImageGlyph
+        text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, _, stop in
+            if let glyph = attributes[.adaptiveImageGlyph] as? NSAdaptiveImageGlyph {
+                found = glyph
+            } else if let image = (attributes[.attachment] as? NSTextAttachment)?.fileWrapper?.regularFileContents {
+                let glyph = NSAdaptiveImageGlyph(imageContent: image)
+                if !glyph.contentDescription.isEmpty { found = glyph }
+            }
             if found != nil { stop.pointee = true }
         }
         return found.map { ($0.imageContent, $0.contentDescription) }
