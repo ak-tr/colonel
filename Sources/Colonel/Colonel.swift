@@ -39,6 +39,8 @@ final class AppState: ObservableObject {
     @Published var custom = Prefs.defaults.dictionary(forKey: "custom") as? [String: String] ?? [:] {
         didSet { Prefs.defaults.set(custom, forKey: "custom") }
     }
+    /// Genmoji saved from Messages, from the menu's Save Genmoji item.
+    @Published private(set) var genmoji = GenmojiStore.load()
     /// The last app the user was typing in (never Colonel itself).
     @Published private(set) var frontApp: NSRunningApplication?
     @Published private(set) var accessibilityAllowed = false
@@ -77,6 +79,16 @@ final class AppState: ObservableObject {
 
     var activeInFrontApp: Bool {
         ready && enabled && !skipped.contains(frontApp?.bundleIdentifier ?? "")
+    }
+
+    func reloadGenmoji() { genmoji = GenmojiStore.load() }
+
+    /// What already uses a shortcode, if anything: an emoji, your own text, or a Genmoji.
+    func owner(of name: String) -> String? {
+        if let e = emoji.first(where: { $0.alias == name }) { return e.char }
+        if let text = custom[name] { return text }
+        if genmoji.contains(where: { $0.alias == name }) { return "Another Genmoji" }
+        return nil
     }
 
     func setSkipped(_ bundleID: String, _ skip: Bool) {
@@ -228,7 +240,7 @@ final class AppState: ObservableObject {
         popup.look = .current
         // The user's own shortcodes go first, so they win ties.
         let mine = custom.sorted { $0.key < $1.key }.map { Emoji(alias: $0.key, char: $0.value) }
-        popup.matches = EmojiSearch.matches(for: q, in: mine + emoji, recent: Prefs.recent,
+        popup.matches = EmojiSearch.matches(for: q, in: mine + genmoji + emoji, recent: Prefs.recent,
                                             related: Prefs.related, limit: popup.look.limit)
             .map { $0.toned(Prefs.skinTone) }
         // Let the app draw the typed letter first, then place the popup.
@@ -272,6 +284,13 @@ final class AppState: ObservableObject {
             if !Self.selectBeforeCaret(":" + q) {
                 for _ in 0..<q.count + 1 { Self.post(key: CGKeyCode(kVK_Delete)) }
             }
+            if let picture = emoji.picture {
+                // A Genmoji isn't text, so it goes in by pasting. That replaces what was on the clipboard.
+                if #available(macOS 15, *), GenmojiStore.copy(picture) {
+                    Self.post(key: CGKeyCode(kVK_ANSI_V), flags: .maskCommand)
+                }
+                return
+            }
             // Apps drop the end of a key event's text past about 20 characters, so longer text goes in pieces.
             var piece = ""
             for c in emoji.char {
@@ -282,11 +301,11 @@ final class AppState: ObservableObject {
         }
     }
 
-    private static func post(key: CGKeyCode, text: String? = nil) {
+    private static func post(key: CGKeyCode, text: String? = nil, flags: CGEventFlags = []) {
         let source = CGEventSource(stateID: .privateState)
         for down in [true, false] {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { continue }
-            e.flags = []
+            e.flags = flags
             if let text {
                 let units = Array(text.utf16)
                 e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)

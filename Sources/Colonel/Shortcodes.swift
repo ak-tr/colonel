@@ -57,10 +57,12 @@ struct Emoji: Equatable {
     var keywords: [String] = []
     /// Its short names in other languages, such as "rotes herz" for ❤️, folded. Only on its first alias.
     var names: [String] = []
+    /// For a saved Genmoji, its image file. `char` is then empty.
+    var picture: URL? = nil
 
     /// The same emoji in a skin tone (1 light to 5 dark; 0 leaves it yellow), when it comes in skin tones.
     func toned(_ tone: Int) -> Emoji {
-        Emoji(alias: alias, char: Self.toned(char, tone), keywords: keywords, names: names)
+        Emoji(alias: alias, char: Self.toned(char, tone), keywords: keywords, names: names, picture: picture)
     }
 
     static func toned(_ text: String, _ tone: Int) -> String {
@@ -143,7 +145,7 @@ enum EmojiSearch {
         }.sorted { ($0.0, $0.1, $0.2, $0.3) < ($1.0, $1.1, $1.2, $1.3) }
 
         var seen = Set<String>()
-        return Array(ranked.map(\.4).filter { seen.insert($0.char).inserted }.prefix(limit))
+        return Array(ranked.map(\.4).filter { seen.insert($0.picture?.path ?? $0.char).inserted }.prefix(limit))
     }
 
     /// Whether `typed` is the start of `alias` with one letter wrong, missing, extra or swapped.

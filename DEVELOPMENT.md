@@ -14,7 +14,7 @@ scripts/build.sh && open dist/Colonel.app
 
 Builds are signed ad hoc unless you set `SIGN_IDENTITY`, so macOS asks for Accessibility again after each rebuild.
 
-The code is three files in `Sources/Colonel`: `Shortcodes.swift` (spotting `:query` and ranking matches), `Colonel.swift` (the key watcher, popup placement and typing) and `Views.swift` (menu, settings, welcome window and popup).
+The code is in `Sources/Colonel`: `Shortcodes.swift` (spotting `:query` and ranking matches), `Colonel.swift` (the key watcher, popup placement and typing), `Views.swift` (menu, settings, welcome window and popup) and `Genmoji.swift` (saving and pasting Genmoji).
 
 ## Making a release
 

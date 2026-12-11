@@ -82,6 +82,12 @@ final class ShortcodeTests: XCTestCase {
         XCTAssertEqual(Emoji.toned("👍✅", 3), "👍🏽✅")
     }
 
+    func testGenmojiAreKeptApart() {
+        // Genmoji have no text, so telling them apart by character would keep only one.
+        let all = ["a", "b"].map { Emoji(alias: "cat_\($0)", char: "", picture: URL(fileURLWithPath: "/\($0).heic")) }
+        XCTAssertEqual(EmojiSearch.matches(for: "cat", in: all).map(\.alias), ["cat_a", "cat_b"])
+    }
+
     func testOneTypo() {
         XCTAssertTrue(EmojiSearch.oneTypoAway("thumsup", "thumbsup")) // missing
         XCTAssertTrue(EmojiSearch.oneTypoAway("thummbs", "thumbsup")) // extra

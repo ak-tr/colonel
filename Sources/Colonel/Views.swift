@@ -75,6 +75,9 @@ struct MenuView: View {
                 set: { state.setSkipped(id, $0) }
             ))
         }
+        if #available(macOS 15, *) {
+            Button("Save Genmoji from Clipboard…") { SaveGenmojiWindow.show(state) }
+        }
         Divider()
         Button("Settings…") {
             NSApp.activate(ignoringOtherApps: true)
@@ -281,17 +284,27 @@ struct ShortcodesTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(spacing: 0) {
-                List(state.custom.keys.sorted(), id: \.self, selection: $selection) { key in
+                List((Array(state.custom.keys) + state.genmoji.map(\.alias)).sorted(), id: \.self, selection: $selection) { key in
                     HStack {
                         Text(":\(key):")
                         Spacer()
-                        Text(state.custom[key] ?? "").lineLimit(1)
+                        if let genmoji = state.genmoji.first(where: { $0.alias == key }) {
+                            EmojiGlyph(emoji: genmoji, size: 16)
+                        } else {
+                            Text(state.custom[key] ?? "").lineLimit(1)
+                        }
                     }
                 }
                 Divider()
                 HStack(spacing: 8) {
                     Button {
-                        if let selection { state.custom[selection] = nil }
+                        if let selection {
+                            if let url = state.genmoji.first(where: { $0.alias == selection })?.picture {
+                                GenmojiStore.delete(url)
+                                state.reloadGenmoji()
+                            }
+                            state.custom[selection] = nil
+                        }
                         selection = nil
                     } label: {
                         Image(systemName: "minus").frame(width: 24, height: 22)
@@ -313,7 +326,7 @@ struct ShortcodesTab: View {
                         name = ""
                         text = ""
                     }
-                    .disabled(name.isEmpty || text.isEmpty)
+                    .disabled(name.isEmpty || text.isEmpty || state.genmoji.contains { $0.alias == name })
                 }
                 .padding(6)
             }
@@ -662,9 +675,7 @@ struct PopupView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(look.cell), spacing: 4), count: PopupLook.columns), spacing: 4) {
                 ForEach(Array(model.matches.enumerated()), id: \.offset) { index, emoji in
                     let selected = index == model.selection
-                    Text(emoji.char)
-                        .font(.system(size: look.emojiSize * 1.5))
-                        .lineLimit(1)
+                    EmojiGlyph(emoji: emoji, size: look.emojiSize * 1.5)
                         .minimumScaleFactor(0.3)
                         .frame(width: look.cell, height: look.cell)
                         .modifier(Selection(look: look, selected: selected, shape: RoundedRectangle(cornerRadius: look.cell * 0.3)))
@@ -692,7 +703,7 @@ struct PopupView: View {
         let dim = selected ? Color.white.opacity(0.7) : Color.secondary
 
         return HStack(spacing: 8) {
-            Text(emoji.char).font(.system(size: look.emojiSize)).lineLimit(1).fixedSize().frame(minWidth: look.emojiSize + 4)
+            EmojiGlyph(emoji: emoji, size: look.emojiSize).fixedSize().frame(minWidth: look.emojiSize * 1.4)
             (Text(":").foregroundColor(dim) + Text(before) + Text(hit).bold() + Text(after) + Text(":").foregroundColor(dim))
                 .font(.system(size: look.fontSize))
                 .lineLimit(1)

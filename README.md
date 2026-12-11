@@ -46,6 +46,7 @@ The menu-bar icon dims when Colonel is off in the current app.
 - **Open at login**.
 - **Appearance**: Liquid Glass (macOS 26), Frosted or Solid, three sizes, a list or a grid, and the highlight colour.
 - **Shortcodes**: your own, like `:shrug` for ¯\\\_(ツ)\_/¯.
+- **Save Genmoji from Clipboard…** (macOS 15 or later): copy a Genmoji in Messages, choose this in the menu and give it a shortcode. Colonel pastes it, so it replaces what's on your clipboard. Messages, Notes and Mail get the Genmoji, and apps that only take pictures get an image.
 - **Skipped Apps**: apps Colonel stays off in. **Disable in** in the menu adds the current app.
 
 ## Development
