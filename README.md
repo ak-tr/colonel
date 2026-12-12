@@ -76,7 +76,7 @@ Emoji you've used lately move to the top of the list.
 
 ### Repeat the last emoji
 
-*Mac only for now.* Press ⌃; to type the last emoji you used again. Hold it down to keep going. Change the shortcut or turn it off in **Settings › General**.
+Press ⌃; on a Mac or Ctrl+; on Windows to type the last emoji you used again. Hold it down to keep going. Change the shortcut or turn it off in **Settings › General**.
 
 ### Your own shortcodes
 
