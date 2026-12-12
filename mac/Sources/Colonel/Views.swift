@@ -106,6 +106,8 @@ struct SettingsView: View {
                 .tabItem { Label("Skipped Apps", systemImage: "square.grid.2x2") }
             PermissionsTab()
                 .tabItem { Label("Permissions", systemImage: "lock") }
+            AboutTab()
+                .tabItem { Label("About", systemImage: "info.circle") }
         }
         .frame(width: 500)
     }
@@ -474,6 +476,25 @@ struct PermissionsTab: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(20)
+    }
+}
+
+struct AboutTab: View {
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().frame(width: 96, height: 96)
+            Text("Colonel").font(.title2.bold())
+            Text("Version \(version ?? "(development build)")")
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            Link("Colonel on GitHub", destination: URL(string: "https://github.com/ak-tr/colonel")!)
+                .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(30)
     }
 }
 
