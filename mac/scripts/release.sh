@@ -16,7 +16,9 @@ scripts/build.sh
 rm -f "$DMG"
 
 STAGE=$(mktemp -d)
-ditto --noextattr dist/Colonel.app "$STAGE/Colonel.app"
+ditto --noextattr --norsrc dist/Colonel.app "$STAGE/Colonel.app"
+# iCloud Drive can tag the bundle with Finder info, which strict signing checks reject.
+xattr -cr "$STAGE/Colonel.app"
 codesign --verify --strict "$STAGE/Colonel.app"
 ln -s /Applications "$STAGE/Applications"
 mkdir "$STAGE/.background"
