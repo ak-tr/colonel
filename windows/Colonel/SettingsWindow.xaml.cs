@@ -45,6 +45,7 @@ internal sealed partial class SettingsWindow : Window
         {
             Prefs.Changed -= OnPrefsChanged;
             uiSettings.ColorValuesChanged -= OnAccentChanged;
+            state.Recording = null;
         };
         Nav.SelectedItem = Nav.MenuItems[0];
         // Without a focus ring, which Windows otherwise draws on the first page's tab whenever the last thing
@@ -78,6 +79,7 @@ internal sealed partial class SettingsWindow : Window
         for (var i = 0; i < tones.Count; i++) tones[i].IsChecked = i == s.SkinTone;
         Related.IsOn = s.Related;
         OpenAtLogin.IsOn = Startup.IsOn;
+        ShowShortcut(s);
         var look = PopupLook.From(s);
         Style.SelectedIndex = look.Acrylic ? 0 : 1;
         Size.SelectedIndex = Array.IndexOf(sizes, look.Size);
@@ -119,6 +121,33 @@ internal sealed partial class SettingsWindow : Window
             Tones.Children.Add(button);
         }
     }
+
+    private void ShowShortcut(Settings s)
+    {
+        if (state.Recording != null) return; // still showing "Press a shortcut"
+        RepeatShortcut.Content = s.RepeatKey == 0 ? "Off" : s.RepeatLabel;
+        RepeatOff.Visibility = s.RepeatKey == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// Colonel's keyboard hook catches the next shortcut pressed, so the app in front never gets it.
+    private void OnRecordShortcut(object sender, RoutedEventArgs e)
+    {
+        if (state.Recording != null)
+        {
+            state.Recording = null;
+            ShowShortcut(Prefs.Current);
+            return;
+        }
+        RepeatShortcut.Content = "Press a shortcut";
+        RepeatOff.Visibility = Visibility.Collapsed;
+        state.Recording = (vk, mods, label) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (vk != 0) Prefs.Update(s => s with { RepeatKey = vk, RepeatMods = mods, RepeatLabel = label });
+            ShowShortcut(Prefs.Current);
+        });
+    }
+
+    private void OnRepeatOff(object sender, RoutedEventArgs e) => Prefs.Update(s => s with { RepeatKey = 0 });
 
     private void OnMinLetters(object sender, SelectionChangedEventArgs e)
     {

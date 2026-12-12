@@ -25,6 +25,11 @@ internal sealed record Settings
     public string HighlightCustom { get; init; } = "";
     /// The user's own shortcodes, such as "shrug" for ¯\_(ツ)_/¯.
     public Dictionary<string, string> Custom { get; init; } = [];
+    /// The shortcut that types the last emoji again, Ctrl+; at first: a virtual-key code (0 when it's off),
+    /// its modifiers (1 Ctrl, 2 Alt, 4 Shift, 8 Win) and how Settings shows it. 0xBA is the ; key on a US layout.
+    public int RepeatKey { get; init; } = 0xBA;
+    public int RepeatMods { get; init; } = 1;
+    public string RepeatLabel { get; init; } = "Ctrl+;";
     /// Recently picked shortcodes, newest first.
     public string[] Recent { get; init; } = [];
     /// Whether the welcome window has been seen.

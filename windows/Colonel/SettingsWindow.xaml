@@ -65,6 +65,15 @@
                         <local:Card x:Name="RelatedCard" Glyph="&#xE721;" Header="Include related emoji">
                             <local:OnOff x:Name="Related" Toggled="OnRelated" />
                         </local:Card>
+                        <local:Card Glyph="&#xE8EE;" Header="Repeat last emoji" Description="Hold it down to keep going.">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Button x:Name="RepeatShortcut" MinWidth="140" Click="OnRecordShortcut" />
+                                <Button x:Name="RepeatOff" Click="OnRepeatOff" ToolTipService.ToolTip="Turn off"
+                                        AutomationProperties.Name="Turn off">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                </Button>
+                            </StackPanel>
+                        </local:Card>
                         <local:Card Glyph="&#xE7E8;" Header="Open at login" Description="Start Colonel when you sign in to Windows.">
                             <local:OnOff x:Name="OpenAtLogin" Toggled="OnOpenAtLogin" />
                         </local:Card>

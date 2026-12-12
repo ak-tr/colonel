@@ -57,6 +57,10 @@ internal sealed class AppState
         _ = new KeyWatcher(this); // its thread keeps it alive
     }
 
+    /// Set by Settings while it records a new repeat shortcut. The next shortcut pressed goes to it instead of
+    /// the app, as a virtual-key code, modifiers and a label; Esc sends a key of 0.
+    public volatile Action<int, int, string>? Recording;
+
     public bool ActiveInFrontApp => Prefs.Current is { Enabled: true } s && !s.Skipped.Contains(frontApp?.Exe ?? "");
     public AppInfo? FrontApp => frontApp;
 
@@ -105,6 +109,33 @@ internal sealed class AppState
         Log.Write($"warmed up in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms");
     }
 
+    /// The modifiers held, as Settings.RepeatMods stores them.
+    private static int Modifiers() =>
+        (Down(VK_CONTROL) ? 1 : 0) | (Down(VK_MENU) ? 2 : 0) | (Down(VK_SHIFT) ? 4 : 0) | (Down(VK_LWIN) || Down(VK_RWIN) ? 8 : 0);
+
+    /// Such as "Ctrl+;" or "Ctrl+Alt+F5".
+    private static string ShortcutLabel(int vk, uint scan, int mods)
+    {
+        var parts = new List<string>();
+        if ((mods & 1) != 0) parts.Add("Ctrl");
+        if ((mods & 2) != 0) parts.Add("Alt");
+        if ((mods & 4) != 0) parts.Add("Shift");
+        if ((mods & 8) != 0) parts.Add("Win");
+        var text = KeyWatcher.Characters(vk, scan, false);
+        string key;
+        if (vk is >= 0x70 and <= 0x87) key = $"F{vk - 0x6F}";
+        else if (vk == VK_SPACE) key = "Space";
+        else if (text is { Length: > 0 } && !char.IsWhiteSpace(text[0]) && !char.IsControl(text[0])) key = text.ToUpperInvariant();
+        else
+        {
+            var name = new char[32];
+            var length = GetKeyNameTextW((int)(scan << 16), name, name.Length);
+            key = length > 0 ? new string(name, 0, length) : $"Key {vk}";
+        }
+        parts.Add(key);
+        return string.Join("+", parts);
+    }
+
     private static bool IsModifier(int vk) => vk is VK_SHIFT or VK_LSHIFT or VK_RSHIFT or VK_CONTROL or VK_LCONTROL
         or VK_RCONTROL or VK_MENU or VK_LMENU or VK_RMENU or VK_LWIN or VK_RWIN or VK_CAPITAL;
 
@@ -112,12 +143,35 @@ internal sealed class AppState
     public bool HandleKey(int vk, uint scan)
     {
         if (IsModifier(vk)) return false;
+        if (Recording is { } record)
+        {
+            var held = Modifiers();
+            if (vk == VK_ESCAPE && held == 0)
+            {
+                Recording = null;
+                record(0, 0, "");
+            }
+            // Ctrl, Alt or Win, so plain typing never sets it off.
+            else if ((held & 0b1011) != 0)
+            {
+                Recording = null;
+                record(vk, held, ShortcutLabel(vk, scan, held));
+            }
+            return true;
+        }
         lock (gate)
         {
             if (!ActiveInFrontApp)
             {
                 DismissLocked();
                 return false;
+            }
+            var settings = Prefs.Current;
+            if (vk == settings.RepeatKey && Modifiers() == settings.RepeatMods)
+            {
+                DismissLocked();
+                RepeatLocked(settings);
+                return true;
             }
             bool control = Down(VK_CONTROL), alt = Down(VK_MENU);
             // AltGr is Ctrl+Alt to Windows, but it types letters (@, €, ł) on many layouts.
@@ -294,6 +348,22 @@ internal sealed class AppState
     }
 
     // MARK: Inserting
+
+    /// Types the last emoji used again, for the repeat shortcut. Holding the shortcut repeats it.
+    private void RepeatLocked(Settings settings)
+    {
+        if (settings.Recent.FirstOrDefault() is not { } alias) return;
+        // Your own shortcodes first, as in the popup.
+        var found = settings.Custom.TryGetValue(alias, out var text) ? new Emoji(alias, text) : emoji.FirstOrDefault(e => e.Alias == alias);
+        if (found == null) return;
+        var typed = found.Toned(settings.SkinTone).Char;
+        // After the hook returns, and not into a password field (that check is slow, so not on the hook thread).
+        Task.Run(() =>
+        {
+            if (TextAccess.FocusedIsPassword()) return;
+            Typing.Replace(0, typed);
+        });
+    }
 
     private void InsertLocked(int index)
     {
