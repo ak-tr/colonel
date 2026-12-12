@@ -314,7 +314,7 @@ internal sealed class AppState
         look = PopupLook.From(settings);
         // Your own shortcodes go first, so they win ties.
         var mine = settings.Custom.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new Emoji(c.Key, c.Value));
-        matches = EmojiSearch.Matches(q, [.. mine, .. emoji], settings.Recent, settings.Related, look.Limit)
+        matches = EmojiSearch.Matches(q, (Emoji[])[.. mine, .. emoji], settings.Recent, settings.Related, look.Limit)
             .Select(e => e.Toned(settings.SkinTone)).ToList();
         var fresh = !showing;
         if (fresh) session++;
