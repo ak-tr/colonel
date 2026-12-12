@@ -74,6 +74,10 @@ Pick a skin tone in Settings and every emoji that has one uses it.
 
 Emoji you've used lately move to the top of the list.
 
+### Repeat the last emoji
+
+Press ⌃; to type the last emoji you used again. Hold it down to keep going. Change the shortcut or turn it off in **Settings › General**.
+
 ### Your own shortcodes
 
 Add shortcodes for any text in **Settings › Shortcodes**, like `:shrug` for ¯\\\_(ツ)\_/¯.

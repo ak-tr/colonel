@@ -13,6 +13,8 @@ enum Prefs {
             "related": true,
             "skinTone": 0,
             "style": "glass", "size": "medium", "layout": "list", "highlight": "blue",
+            // ⌃; types the last emoji again. The key is the colon key on a US layout.
+            "repeatKey": kVK_ANSI_Semicolon, "repeatMods": Int(CGEventFlags.maskControl.rawValue), "repeatLabel": "⌃;",
         ])
         return UserDefaults.standard
     }()
@@ -20,6 +22,11 @@ enum Prefs {
     static var minLetters: Int { defaults.integer(forKey: "minLetters") }
     static var related: Bool { defaults.bool(forKey: "related") }
     static var skinTone: Int { defaults.integer(forKey: "skinTone") }
+
+    /// The modifiers a shortcut can use.
+    static let shortcutFlags: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+    /// While Settings records a new shortcut, Colonel leaves keys alone.
+    static var recordingShortcut = false
 
     static var recent: [String] { defaults.stringArray(forKey: "recent") ?? [] }
     static func noteUsed(_ alias: String) {
@@ -183,10 +190,16 @@ final class AppState: ObservableObject {
             return pass
         }
 
-        if event.getIntegerValueField(.eventSourceUserData) == Self.ownEventMarker { return pass }
+        if event.getIntegerValueField(.eventSourceUserData) == Self.ownEventMarker || Prefs.recordingShortcut { return pass }
         guard activeInFrontApp, !IsSecureEventInputEnabled() else { dismiss(); return pass }
 
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
+        if key == Prefs.defaults.integer(forKey: "repeatKey"),
+           event.flags.intersection(Prefs.shortcutFlags).rawValue == UInt64(Prefs.defaults.integer(forKey: "repeatMods")) {
+            dismiss()
+            repeatLast()
+            return nil
+        }
         if !event.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate]) {
             dismiss()
             return pass
@@ -258,13 +271,16 @@ final class AppState: ObservableObject {
         if popup.query != q { popup.selection = 0 }
         popup.query = q
         popup.look = .current
-        // The user's own shortcodes go first, so they win ties.
-        let mine = custom.sorted { $0.key < $1.key }.map { Emoji(alias: $0.key, char: $0.value) }
-        popup.matches = EmojiSearch.matches(for: q, in: mine + genmoji + emoji, recent: Prefs.recent,
+        popup.matches = EmojiSearch.matches(for: q, in: everything, recent: Prefs.recent,
                                             related: Prefs.related, limit: popup.look.limit)
             .map { $0.toned(Prefs.skinTone) }
         // Let the app draw the typed letter first, then place the popup.
         DispatchQueue.main.async { [weak self] in self?.showPopup() }
+    }
+
+    /// The user's own shortcodes, then saved Genmoji, then the built-in emoji. Yours go first, so they win ties.
+    private var everything: [Emoji] {
+        custom.sorted { $0.key < $1.key }.map { Emoji(alias: $0.key, char: $0.value) } + genmoji + emoji
     }
 
     private func showPopup() {
@@ -298,11 +314,22 @@ final class AppState: ObservableObject {
         tracker.reset() // emoji can follow emoji: ":joy::joy:"
         hidePopup()
         Prefs.noteUsed(emoji.alias)
+        put(emoji, over: ":" + q)
+    }
+
+    /// Types the last emoji used again, for the repeat shortcut.
+    private func repeatLast() {
+        guard let alias = Prefs.recent.first, let emoji = everything.first(where: { $0.alias == alias }) else { return }
+        put(emoji.toned(Prefs.skinTone))
+    }
+
+    /// Puts an emoji in at the caret, over `typed` if it's given.
+    private func put(_ emoji: Emoji, over typed: String? = nil) {
         // After the tap returns, so the swallowed key is fully gone first.
         DispatchQueue.main.async {
             // Typing over the selected ":query" swaps it in one step. Apps that won't select it get deletes.
-            if !Self.selectBeforeCaret(":" + q) {
-                for _ in 0..<q.count + 1 { Self.post(key: CGKeyCode(kVK_Delete)) }
+            if let typed, !Self.selectBeforeCaret(typed) {
+                for _ in 0..<typed.count { Self.post(key: CGKeyCode(kVK_Delete)) }
             }
             if let picture = emoji.picture {
                 // A Genmoji isn't text, so it goes in by pasting. That replaces what was on the clipboard.

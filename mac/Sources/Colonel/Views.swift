@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
@@ -141,6 +142,7 @@ struct GeneralTab: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
+                LabeledContent("Repeat last emoji") { ShortcutField() }
                 Toggle("Open at login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, on in
                         do {
@@ -152,7 +154,7 @@ struct GeneralTab: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 320)
+        .frame(height: 350)
     }
 
     /// Names the other languages searched, from the Mac's language list.
@@ -160,6 +162,61 @@ struct GeneralTab: View {
         let names = EmojiSearch.languages.compactMap { Locale.current.localizedString(forLanguageCode: $0.code) }
         return names.isEmpty ? "" : " Also searches in \(ListFormatter.localizedString(byJoining: names))."
     }()
+}
+
+/// Click, then press a shortcut. Esc cancels. It needs ⌃, ⌥ or ⌘, so plain typing never sets it off.
+struct ShortcutField: View {
+    @AppStorage("repeatKey") private var key = kVK_ANSI_Semicolon
+    @AppStorage("repeatMods") private var mods = Int(CGEventFlags.maskControl.rawValue)
+    @AppStorage("repeatLabel") private var label = "⌃;"
+    @State private var monitor: Any?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button { monitor == nil ? record() : stop() } label: {
+                Text(monitor != nil ? "Press a shortcut" : key < 0 ? "Off" : label).frame(minWidth: 100)
+            }
+            if key >= 0 && monitor == nil {
+                Button { key = -1 } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.secondary)
+                    .help("Turn off")
+                    .accessibilityLabel("Turn off")
+            }
+        }
+        .onDisappear(perform: stop)
+    }
+
+    private func record() {
+        Prefs.recordingShortcut = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let flags = event.modifierFlags.intersection([.control, .option, .shift, .command])
+            if Int(event.keyCode) == kVK_Escape && flags.isEmpty { stop(); return nil }
+            guard !flags.isDisjoint(with: [.control, .option, .command]) else { NSSound.beep(); return nil }
+            key = Int(event.keyCode)
+            mods = Int(flags.rawValue) // the same bits as CGEventFlags
+            label = Self.symbols(flags) + Self.name(event)
+            stop()
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        Prefs.recordingShortcut = false
+    }
+
+    private static func symbols(_ flags: NSEvent.ModifierFlags) -> String {
+        [(NSEvent.ModifierFlags.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+            .filter { flags.contains($0.0) }.map(\.1).joined()
+    }
+
+    private static func name(_ event: NSEvent) -> String {
+        let named = [kVK_Space: "Space", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_ForwardDelete: "⌦",
+                     kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓"]
+        return named[Int(event.keyCode)] ?? (event.charactersIgnoringModifiers ?? "").uppercased()
+    }
 }
 
 struct AppearanceTab: View {
